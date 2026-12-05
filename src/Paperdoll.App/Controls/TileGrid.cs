@@ -24,6 +24,9 @@ public sealed class TileGrid : ScrollViewer
     private string _stamp = "";
     private string? _selected;
 
+    // The one tile Tab stops on; the arrow keys go on from it. Else Tab would walk every tile in view.
+    private string? _tabStop;
+
     public TileGrid()
     {
         HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled;
@@ -111,8 +114,14 @@ public sealed class TileGrid : ScrollViewer
     /// <summary>Draws the tiles in view again for the chosen and in-use states.</summary>
     public void ShowStates()
     {
+        // The tile last focused, else the chosen one, else the first in view.
+        var shown = _panel.Children.Select(c => c.DataContext as string).ToList();
+        var stop = shown.Contains(_tabStop) ? _tabStop : shown.Contains(_selected) ? _selected : shown.FirstOrDefault();
         foreach (var tile in _panel.Children)
+        {
             ShowState(tile);
+            tile.IsTabStop = tile.DataContext as string == stop;
+        }
     }
 
     private Control MakeTile(string key)
@@ -133,6 +142,14 @@ public sealed class TileGrid : ScrollViewer
             Clicked?.Invoke(key);
         };
         tile.DoubleTapped += (_, _) => Activated?.Invoke(key);
+        tile.GotFocus += (_, _) =>
+        {
+            if (_tabStop != key)
+            {
+                _tabStop = key;
+                ShowStates();
+            }
+        };
         ShowState(tile);
         return tile;
     }
@@ -252,6 +269,7 @@ public sealed class TileGrid : ScrollViewer
             var last = Math.Min(rows - 1, (int)((_top + viewHeight) / rowHeight) + 1);
             BuildTiles(first * Columns, Math.Min(Keys.Count - 1, (last + 1) * Columns - 1));
 
+            Owner.ShowStates();
             foreach (var tile in Children)
                 tile.Measure(new Size(TileWidth, TileHeight));
             return new Size(width, rows * rowHeight + Gap);

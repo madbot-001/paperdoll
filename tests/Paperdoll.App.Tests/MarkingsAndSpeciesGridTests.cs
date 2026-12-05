@@ -487,7 +487,9 @@ public class MarkingsAndSpeciesGridTests
         var tiles = Find<TileGrid>(window, "MarkingTiles");
         Settle(window);
 
+        // Tab stops on one picture, the chosen one, not on every picture in view.
         var none = Tile(window, "MarkingTiles", "none/Head/Hair");
+        Assert.Equal(["none/Head/Hair"], Enumerable.Range(0, tiles.Keys.Count).Select(i => tiles.TileFor(tiles.Keys[i])).Where(t => t != null && t.IsTabStop).Select(t => (string)t!.DataContext!));
         none.Focus(NavigationMethod.Tab);
         Dispatcher.UIThread.RunJobs();
         Assert.True(none.IsFocused);
