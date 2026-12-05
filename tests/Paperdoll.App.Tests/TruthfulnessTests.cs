@@ -96,7 +96,7 @@ public class TruthfulnessTests
         try
         {
             var row = ((Control)flyout.Content!).GetLogicalDescendants().OfType<TextBlock>().Single(t => t.Text == "Recent").Parent!;
-            var chips = ((Control)flyout.Content!).GetLogicalDescendants().OfType<WrapPanel>().Single().Children.Count;
+            var chips = ((Panel)row).Children.OfType<WrapPanel>().Single().Children.Count;
             Assert.Equal(chips > 0, ((Control)row).IsVisible);
         }
         finally

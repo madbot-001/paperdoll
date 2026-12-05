@@ -61,26 +61,15 @@ public partial class MainWindow
     {
         var session = _session!;
         InspectorTitle.Text = slot == null ? "Wardrobe" : $"Wardrobe: {WardrobeSlotName(slot)}";
-        AddWide(Hint("Dress-up is for the preview and pictures only. It is not saved in the character, and the game shows the job's outfit."));
-
-        var reset = new Button { Classes = { "small" }, Content = "Reset to the job's outfit", IsEnabled = session.HasDressUp, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(8, 4) };
-        reset.Click += (_, _) =>
-        {
-            // Stops the picks still downloading too.
-            session.ResetDressUp();
-            RefreshAll();
-            SetStatus("Every slot shows the job's outfit again.");
-        };
+        AddWide(WardrobeBanner());
         if (slot == null)
         {
             AddWide(Text("This body has no slot to try clothing on."));
-            AddWide(reset);
             return;
         }
 
         AddCategory("Slot");
         AddRow("Wearing", Text(WornIn(slot)));
-        AddWide(reset);
         if (!session.ShowClothes)
             AddWide(Hint("Clothes are hidden in the preview; tick Clothes to see them."));
         if (session.DressUp.GetValueOrDefault(slot) is { } item && !session.Draws(item, slot))
@@ -97,6 +86,70 @@ public partial class MainWindow
                 hint.Classes.Add(also);
             return hint;
         }
+    }
+
+    // What the page and the toolbar say plainly: the clothes tried on here are not part of the character.
+    private Control WardrobeBanner()
+    {
+        var session = _session!;
+        var count = session.DressUp.Count;
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(0, 4, 0, 0) };
+        var reset = new Button { Classes = { "small" }, Content = $"Reset all ({count})", IsEnabled = session.HasDressUp };
+        ToolTip.SetTip(reset, "Every slot wears the job's outfit again");
+        reset.Click += (_, _) =>
+        {
+            // Stops the picks still downloading too.
+            session.ResetDressUp();
+            RefreshAll();
+            SetStatus("Every slot shows the job's outfit again.");
+        };
+        var back = new Button { Classes = { "small", "primary" }, Content = "Back to editor" };
+        ToolTip.SetTip(back, "Leave the wardrobe; what was tried on is kept");
+        back.Click += OnWardrobeMode;
+        buttons.Children.Add(reset);
+        buttons.Children.Add(back);
+
+        // Buttons under the words, so the words keep their width in a narrow window.
+        var banner = new StackPanel { Spacing = 1 };
+        banner.Children.Add(new TextBlock { Text = "Dress-up preview only", FontWeight = FontWeight.SemiBold, Classes = { "warning" } });
+        banner.Children.Add(new TextBlock { Text = "Clothes tried on here are for the preview and pictures, and are not saved to the character.", Classes = { "hint" }, TextWrapping = TextWrapping.Wrap });
+        banner.Children.Add(buttons);
+        return new Border { Classes = { "banner" }, Child = banner };
+    }
+
+    // The side list's row for a slot: the job's item at the right, muted, or the item tried on, in amber.
+    private Control WardrobeSideRow(string slot)
+    {
+        var session = _session!;
+        var overridden = session.DressUp.TryGetValue(slot, out var item);
+        var text = overridden ? (item == null ? "nothing" : session.EntityName(item))
+            : session.JobOutfit().GetValueOrDefault(slot) is { } job ? session.EntityName(job) : "nothing";
+        var row = new DockPanel { LastChildFill = false };
+        var worn = new TextBlock
+        {
+            Text = text,
+            FontSize = 11,
+            Margin = new Thickness(10, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            HorizontalAlignment = HorizontalAlignment.Right,
+        };
+        if (overridden)
+            worn.Classes.Add("warning");
+        else
+            worn.Opacity = 0.6;
+        DockPanel.SetDock(worn, Dock.Right);
+        row.Children.Add(new TextBlock { Text = WardrobeSlotName(slot), VerticalAlignment = VerticalAlignment.Center });
+        row.Children.Add(worn);
+        return row;
+    }
+
+    // The toolbar button says how many slots wear something other than the job's outfit.
+    private void ShowWardrobeCount()
+    {
+        var count = _session?.DressUp.Count ?? 0;
+        WardrobeButton.Content = count > 0 ? $"Wardrobe ({count})" : "Wardrobe";
+        WardrobeButton.Classes.Set("overridden", count > 0);
     }
 
     // Shows what is happening with a pick, made in dress-up round `round`, on the page, where it

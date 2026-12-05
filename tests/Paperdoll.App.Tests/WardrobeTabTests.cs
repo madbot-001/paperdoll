@@ -111,10 +111,11 @@ public class WardrobeTabTests
         window.ShowTab(Wardrobe);
 
         Assert.Equal(
-            ["Head from the job: cap", "Neck from the job: nothing", "Jumpsuit from the job: clerk uniform", "Back from the job: nothing"],
+            ["Head cap", "Neck nothing", "Jumpsuit clerk uniform", "Back nothing"],
             SideRows(window));
         Assert.Equal("Wardrobe: Head", Find<TextBlock>(window, "InspectorTitle").Text);
-        Assert.Contains(InPage<TextBlock>(window), t => t.Text?.StartsWith("Dress-up is for the preview and pictures only.") == true);
+        Assert.Contains(InPage<TextBlock>(window), t => t.Text == "Dress-up preview only");
+        Assert.Contains(InPage<TextBlock>(window), t => t.Text == "Clothes tried on here are for the preview and pictures, and are not saved to the character.");
         Assert.Equal(["From the job (cap)", "Nothing", "cap", "long scarf", "paper hat"], Rows(window).Select(r => r.Name));
         Assert.Equal("From the job (cap)", ((WardrobeRow)Grid(window).SelectedItem!).Name);
         return Task.CompletedTask;
@@ -164,6 +165,85 @@ public class WardrobeTabTests
     });
 
     [Fact]
+    public Task The_toolbar_button_counts_what_was_tried_on_and_turns_amber() => OnWindow(TestForks.W, (window, _) =>
+    {
+        var button = Find<Button>(window, "WardrobeButton");
+        Assert.Equal("Wardrobe", button.Content);
+        Assert.DoesNotContain("overridden", button.Classes);
+
+        OpenSlot(window, "Neck");
+        Pick(window, "long scarf");
+        Assert.Equal("Wardrobe (1)", button.Content);
+        Assert.Contains("overridden", button.Classes);
+
+        OpenSlot(window, "Head");
+        Pick(window, "paper hat");
+        Assert.Equal("Wardrobe (2)", button.Content);
+
+        // Off, the count stays: what was tried on is kept.
+        PressWardrobe(window);
+        Assert.Equal("Wardrobe (2)", button.Content);
+
+        PressWardrobe(window);
+        InPage<Button>(window).Single(b => (string?)b.Content == "Reset all (2)").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("Wardrobe", button.Content);
+        Assert.DoesNotContain("overridden", button.Classes);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task The_banner_says_the_dress_up_is_not_saved_and_Back_to_editor_leaves_the_wardrobe() => OnWindow(TestForks.W, (window, editor) =>
+    {
+        // The window opens with dress-up on, from the Appearance tab.
+        OpenSlot(window, "Neck");
+        Pick(window, "long scarf");
+
+        var back = InPage<Button>(window).Single(b => (string?)b.Content == "Back to editor");
+        Assert.Contains("primary", back.Classes);
+        Assert.Contains("banner", InPage<Border>(window).SelectMany(b => b.Classes));
+
+        back.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(editor.DressUpShown);
+        Assert.Equal(Appearance, window.ShownTab);
+        // What was tried on is kept for when the wardrobe is opened again.
+        Assert.True(editor.HasDressUp);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task In_the_side_list_the_job_item_is_muted_and_an_item_tried_on_is_amber() => OnWindow(TestForks.W, (window, _) =>
+    {
+        OpenSlot(window, "Neck");
+        Pick(window, "long scarf");
+
+        TextBlock Worn(string slot) => ((Panel)Explorer(window).Items.OfType<TreeViewItem>().First(i => HeaderText(i).StartsWith(slot + " ", StringComparison.Ordinal)).Header!)
+            .Children.OfType<TextBlock>().Last();
+
+        Assert.Equal("long scarf", Worn("Neck").Text);
+        Assert.Contains("warning", Worn("Neck").Classes);
+        Assert.Equal(1.0, Worn("Neck").Opacity);
+        Assert.Equal("cap", Worn("Head").Text);
+        Assert.DoesNotContain("warning", Worn("Head").Classes);
+        Assert.Equal(0.6, Worn("Head").Opacity);
+        Assert.DoesNotContain(SideRows(window), r => r.Contains("from the job"));
+        return Task.CompletedTask;
+    });
+
+    // The page takes the height it needs, so the table of items fills the rest of the pane.
+    [Fact]
+    public Task The_item_table_fills_the_pane_under_a_page_that_keeps_to_its_height() => OnWindow(TestForks.W, (window, _) =>
+    {
+        OpenSlot(window, "Neck");
+        var rows = Find<Grid>(window, "PageArea").RowDefinitions;
+        Assert.True(rows[0].Height.IsAuto);
+        Assert.True(rows[2].Height.IsStar);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
     public Task The_toolbar_button_is_off_limits_where_nothing_is_worn() => OnWindow(TestForks.A, (window, _) =>
     {
         Assert.False(Find<Button>(window, "WardrobeButton").IsEnabled);
@@ -187,7 +267,7 @@ public class WardrobeTabTests
         Assert.DoesNotContain("*", window.Title);
         Assert.Equal(file, editor.File!.ToYaml());
 
-        var reset = InPage<Button>(window).Single(b => (string?)b.Content == "Reset to the job's outfit");
+        var reset = InPage<Button>(window).Single(b => (string?)b.Content == "Reset all (1)");
         Assert.True(reset.IsEnabled);
         reset.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Dispatcher.UIThread.RunJobs();
@@ -195,7 +275,7 @@ public class WardrobeTabTests
         Assert.False(editor.HasDressUp);
         Assert.False(editor.Outfit()!.ContainsKey("neck"));
         Assert.Equal("Wardrobe", TabTitle(window));
-        Assert.False(InPage<Button>(window).Single(b => (string?)b.Content == "Reset to the job's outfit").IsEnabled);
+        Assert.False(InPage<Button>(window).Single(b => (string?)b.Content == "Reset all (0)").IsEnabled);
         return Task.CompletedTask;
     });
 

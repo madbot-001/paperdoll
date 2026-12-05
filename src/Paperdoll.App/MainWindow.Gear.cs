@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Paperdoll.Core.Outfits;
 
@@ -26,8 +27,6 @@ public partial class MainWindow
         var index = Array.FindIndex(Slots, s => s.Slot == slot);
         return index < 0 ? Slots.Length : index;
     }
-
-    private void OnShowOutfit(object? sender, RoutedEventArgs e) => Select(new Node(NodeKind.Outfit));
 
     /// <summary>Rows for everything the character spawns with, worn first, then held, then carried.</summary>
     private List<GearRow> GearRows()
@@ -101,25 +100,19 @@ public partial class MainWindow
             Select(new Node(NodeKind.LoadoutGroup, Group: group));
     }
 
-    /// <summary>The spawn list on the Outfit page, grouped by where each item is.</summary>
-    private void AddSpawnList()
+    // A job tried on in the preview that the character would never be given: say so, and offer the
+    // one click that fixes it, through the same edit as the Jobs tab so it can be undone.
+    private void AddNeverNote(string job)
     {
-        var rows = GearRows();
-        if (rows.Count == 0)
-            return;
-        AddCategory("Spawns with");
-        foreach (var group in rows.GroupBy(r => r.Where.StartsWith("In ", StringComparison.Ordinal) || r.Where == "In hand" ? r.Where : "Worn"))
-        {
-            if (group.Key == "Worn")
-            {
-                foreach (var row in group)
-                    AddRow(row.Where, Text(row.Item), row.From);
-            }
-            else
-            {
-                var list = string.Join("\n", group.Select(r => r.Item));
-                AddRow(group.Key, new TextBlock { Text = list, Margin = new Thickness(4, 2), TextWrapping = TextWrapping.Wrap });
-            }
-        }
+        var session = _session!;
+        var name = session.Content!.Outfits.Jobs.TryGetValue(job, out var info) ? session.Content.Strings.Get(info.NameKey) : job;
+        var note = new DockPanel { Margin = new Thickness(4, 3) };
+        var set = new Button { Classes = { "small" }, Content = "Set High", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
+        ToolTip.SetTip(set, "Make this the job the lobby shows for the character. Another High job moves to Medium.");
+        set.Click += (_, _) => Apply(s => s.SetJobPriority(job, "High"));
+        DockPanel.SetDock(set, Dock.Right);
+        note.Children.Add(set);
+        note.Children.Add(new TextBlock { Text = $"{name} is set to Never on the Jobs tab", Classes = { "hint" }, TextWrapping = TextWrapping.Wrap });
+        AddWide(note);
     }
 }

@@ -276,7 +276,8 @@ public class TabTests
         window.ShowTab(Markings);
         rows[0].Height = new GridLength(120);
         window.ShowTab(Loadout);
-        Assert.Equal(new GridLength(1, GridUnitType.Star), rows[0].Height);
+        // The Outfit page takes the height it needs, so its table fills the pane.
+        Assert.Equal(GridLength.Auto, rows[0].Height);
         rows[0].Height = new GridLength(90);
 
         window.ShowTab(Appearance);

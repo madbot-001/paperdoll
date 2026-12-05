@@ -81,7 +81,6 @@ public partial class MainWindow
     private void BuildStrip()
     {
         var tabs = EditorTabs.Visible(_session!);
-        OutfitButton.IsEnabled = tabs.Contains(EditorTab.Loadout);
         if (tabs.SequenceEqual(_tabsShown))
             return;
         _tabsShown = tabs;
@@ -124,7 +123,8 @@ public partial class MainWindow
         {
             EditorTab.Appearance when _picking => SpeciesPanel,
             EditorTab.Jobs => JobsPanel,
-            EditorTab.Traits => TraitsPanel,
+            // A category page lists its own traits with their notes: the all-traits table under it would show them twice.
+            EditorTab.Traits when _selected.Kind != NodeKind.TraitCategory => TraitsPanel,
             EditorTab.Markings => MarkingsPanel,
             EditorTab.Loadout when _selected.Kind == NodeKind.Outfit => OutfitPanel,
             EditorTab.Wardrobe when _selected.Group != null => WardrobePanel,
@@ -153,12 +153,13 @@ public partial class MainWindow
         TablePane.IsVisible = table != null;
         TableSplitter.IsVisible = page && table != null;
         PageArea.RowDefinitions[0].Height = !page ? new GridLength(0)
-            : _tab == EditorTab.Jobs ? GridLength.Auto
+            : table != null && (_tab is EditorTab.Jobs or EditorTab.Wardrobe || (_tab == EditorTab.Loadout && _selected.Kind == NodeKind.Outfit)) ? GridLength.Auto
             : GridLength.Star;
         PageArea.RowDefinitions[1].Height = new GridLength(TableSplitter.IsVisible ? 5 : 0);
         PageArea.RowDefinitions[2].Height = table != null ? GridLength.Star : new GridLength(0);
         if (TableSplitter.IsVisible && _splits.TryGetValue((_tab, table), out var kept))
             (PageArea.RowDefinitions[0].Height, PageArea.RowDefinitions[2].Height) = kept;
+        CapPageRow();
     }
 
     /// <summary>Swaps the Appearance page for the species table, with the character's species highlighted.</summary>

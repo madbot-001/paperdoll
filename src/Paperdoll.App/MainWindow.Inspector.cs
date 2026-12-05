@@ -530,6 +530,8 @@ public partial class MainWindow
             : "The lobby shows the High priority job; pick another to try its clothes.");
         if (job == null)
             return;
+        if (session.JobPriority(job) == "Never")
+            AddNeverNote(job);
 
         var priority = new ComboBox { ItemsSource = Priorities, SelectedItem = session.JobPriority(job), HorizontalAlignment = HorizontalAlignment.Stretch };
         priority.SelectionChanged += (_, _) =>
@@ -560,8 +562,6 @@ public partial class MainWindow
             AddLinkRow(session.Content.Strings.Get(group.NameKey), new Node(NodeKind.LoadoutGroup, Group: groupId),
                 chosen.Count == 0 ? "Nothing" : string.Join(", ", chosen.Select(session.LoadoutName)));
         }
-
-        AddSpawnList();
     }
 
     private void InspectLoadoutGroup(string groupId)
@@ -1016,7 +1016,7 @@ public partial class MainWindow
                 _liveColor?.Invoke(picked, changed);
             else
                 changed(picked);
-        }, DescribeColor, key);
+        }, DescribeColor, key, characterColors: CharacterColors);
         var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3 };
         panel.Children.Add(swatch);
         panel.Children.Add(text);
@@ -1037,7 +1037,7 @@ public partial class MainWindow
             Apply(edit(picked), keepInspector: true);
             if (!live && _session?.Look is { } look && read(look).ToHex() != block!.Color.ToHex())
                 block.SetColor(read(look));
-        }, DescribeColor, key, Typing);
+        }, DescribeColor, key, Typing, CharacterColors);
         return block;
     }
 

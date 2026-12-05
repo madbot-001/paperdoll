@@ -15,8 +15,21 @@ public static class ColorPicker
 {
     private static readonly List<Rgba> Recent = [];
 
+    /// <summary>The colours last committed, newest first, at most ten.</summary>
+    public static IReadOnlyList<Rgba> RecentColors => Recent;
+
+    /// <summary>Puts a colour first in Recent, once.</summary>
+    public static void Remember(Rgba color)
+    {
+        Recent.RemoveAll(r => r == color);
+        Recent.Insert(0, color);
+        if (Recent.Count > 10)
+            Recent.RemoveAt(Recent.Count - 1);
+    }
+
     /// <param name="key">The field whose slider positions are kept, as <see cref="ColorSliders.Key"/>.</param>
-    public static Button Swatch(Rgba color, Action<Rgba, bool> changed, Func<Rgba, string?> describe, string? key = null, double size = 14)
+    public static Button Swatch(Rgba color, Action<Rgba, bool> changed, Func<Rgba, string?> describe, string? key = null, double size = 14,
+        Func<IReadOnlyList<CharacterColor>>? characterColors = null)
     {
         var current = color;
         var button = new Button
@@ -33,7 +46,6 @@ public static class ColorPicker
         };
         ToolTip.SetTip(button, "Pick a colour");
 
-        var recent = new WrapPanel { MaxWidth = 200 };
         var changedWhileOpen = false;
 
         void Pick(Rgba c)
@@ -44,31 +56,16 @@ public static class ColorPicker
             changed(c, true);
         }
 
-        var sliders = new ColorSliders(color, (c, _) => Pick(c), describe, key) { Width = 260 };
-        var recentRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(2, 0) };
-        recentRow.Children.Add(new TextBlock { Text = "Recent", VerticalAlignment = VerticalAlignment.Center, Classes = { "muted" } });
-        recentRow.Children.Add(recent);
+        // The sliders show the character's colours and Recent themselves; this pop-up remembers the colour it closes on.
+        var sliders = new ColorSliders(color, (c, _) => Pick(c), describe, key, characterColors: characterColors) { Width = 260, RemembersCommits = false };
         var panel = new StackPanel { Spacing = 4, Margin = new Thickness(4) };
         panel.Children.Add(sliders);
-        panel.Children.Add(recentRow);
 
         var flyout = new Flyout { Content = panel, Placement = PlacementMode.BottomEdgeAlignedLeft };
         flyout.Opened += (_, _) =>
         {
             changedWhileOpen = false;
-            recent.Children.Clear();
-            recentRow.IsVisible = Recent.Count > 0;
-            foreach (var r in Recent)
-            {
-                var chip = new Button { Width = 16, Height = 16, MinHeight = 0, Padding = new Thickness(0), Margin = new Thickness(1), Background = Brush(r), CornerRadius = new CornerRadius(0) };
-                ToolTip.SetTip(chip, r.ToHex()[..7]);
-                chip.Click += (_, _) =>
-                {
-                    sliders.SetColor(r);
-                    Pick(r);
-                };
-                recent.Children.Add(chip);
-            }
+            sliders.RefreshPalette();
         };
         // A box being typed in is taken off the screen before it loses focus, so commit it first.
         flyout.Closing += (_, _) => sliders.CommitTyping();
@@ -76,10 +73,7 @@ public static class ColorPicker
         {
             if (!changedWhileOpen)
                 return;
-            Recent.RemoveAll(r => r == current);
-            Recent.Insert(0, current);
-            if (Recent.Count > 10)
-                Recent.RemoveAt(Recent.Count - 1);
+            Remember(current);
             changed(current, false);
         };
         button.Flyout = flyout;
