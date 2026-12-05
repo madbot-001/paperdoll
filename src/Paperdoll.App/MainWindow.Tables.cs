@@ -218,7 +218,11 @@ public partial class MainWindow
     {
         var count = _session!.LastFixes.Count + RoomProblems().Count;
         if (_tabButtons.TryGetValue(EditorTab.Messages, out var messages))
+        {
             messages.Content = count == 0 ? "Messages" : $"Messages ({count})";
+            // Fork-switch changes and room problems stand out without a pop-up.
+            messages.Classes.Set("alert", count > 0);
+        }
     }
 
     // The marking and wardrobe tables also follow the part picked in the side list.

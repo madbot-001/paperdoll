@@ -335,7 +335,7 @@ public partial class MainWindow
             BorderThickness = new Thickness(0),
         };
         CommitOnEnterOrLeave(description, text => Apply(s => s.Edit(f => f.FlavorText = text)));
-        AddWide(description);
+        AddWide(WithCounter(description, _session.Fork!.MaxFlavorTextLength, $"The game keeps the first {_session.Fork.MaxFlavorTextLength} characters."));
         // The box fills the page; the page does not scroll, the box does.
         Inspector.RowDefinitions[^1].Height = GridLength.Star;
     }
@@ -345,7 +345,7 @@ public partial class MainWindow
         InspectorTitle.Text = "IC Info";
         var file = _session!.File!;
         AddInfoText("Physical description", "What anyone who examines the character reads first.",
-            file.PhysicalDescription, text => f => f.PhysicalDescription = text);
+            file.PhysicalDescription, text => f => f.PhysicalDescription = text, _session.Fork!.MaxFlavorTextLength);
         AddInfoText("Personality description", "Shown to anyone who examines the character, after the physical description.",
             file.GetValue(CharacterInfo.PersonalityDescription), text => f => f.SetValue(CharacterInfo.PersonalityDescription, text));
         AddInfoText("Exploitable info", "Seen by antagonists and ghosts who examine the character, and by its player.",
@@ -367,13 +367,13 @@ public partial class MainWindow
     }
 
     // One of Starlight's character info texts: a heading, a box for several lines, and who reads it.
-    private void AddInfoText(string title, string hint, string? text, Func<string, Action<CharacterFile>> write)
+    private void AddInfoText(string title, string hint, string? text, Func<string, Action<CharacterFile>> write, int? limit = null)
     {
         AddCategory(title);
         var box = new TextBox { Text = text ?? "", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 70 };
         CommitOnEnterOrLeave(box, typed => Apply(s => s.Edit(write(typed))));
         var stack = new StackPanel();
-        stack.Children.Add(box);
+        stack.Children.Add(limit is { } max ? WithCounter(box, max, $"The game keeps the first {max} characters.") : box);
         stack.Children.Add(new TextBlock { Text = hint, Classes = { "hint" }, Margin = new Thickness(4, 0, 4, 2), TextWrapping = TextWrapping.Wrap });
         AddWide(stack);
     }

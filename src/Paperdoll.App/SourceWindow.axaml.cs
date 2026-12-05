@@ -1,8 +1,18 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
-using Paperdoll.Core.Store;
 
 namespace Paperdoll.App;
+
+/// <summary>Where the game's files are to come from, as chosen in <see cref="SourceWindow"/>.</summary>
+public enum SourceChoice
+{
+    Download,
+    Folder,
+    Launcher,
+
+    /// <summary>Match the server the player plays on: the fork it runs, at its version.</summary>
+    Server,
+}
 
 /// <summary>Asks, when no fork has a source yet, where the game's files are to come from. Closing it cancels.</summary>
 public partial class SourceWindow : Window
@@ -10,17 +20,20 @@ public partial class SourceWindow : Window
     public SourceWindow() => InitializeComponent();
 
     /// <param name="noLauncher">Why the SS14 launcher cannot be chosen, or null when it can.</param>
-    public SourceWindow(string? noLauncher) : this()
+    /// <param name="launcherReady">Whether the launcher holds a build that can be edited, which is then recommended.</param>
+    public SourceWindow(string? noLauncher, bool launcherReady = false) : this()
     {
         LauncherChoice.IsEnabled = noLauncher == null;
         if (noLauncher != null)
             LauncherHint.Text = noLauncher;
+        LauncherReady.IsVisible = launcherReady && noLauncher == null;
     }
 
     private void OnContinue(object? sender, RoutedEventArgs e) =>
-        Close(FolderChoice.IsChecked == true ? ForkSourceKind.Folder
-            : LauncherChoice.IsChecked == true && LauncherChoice.IsEnabled ? ForkSourceKind.Launcher
-            : ForkSourceKind.Download);
+        Close(ServerChoice.IsChecked == true ? SourceChoice.Server
+            : FolderChoice.IsChecked == true ? SourceChoice.Folder
+            : LauncherChoice.IsChecked == true && LauncherChoice.IsEnabled ? SourceChoice.Launcher
+            : SourceChoice.Download);
 
     private void OnCancel(object? sender, RoutedEventArgs e) => Close(null);
 }

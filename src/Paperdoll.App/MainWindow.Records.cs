@@ -86,7 +86,7 @@ public partial class MainWindow
             AddCategory(string.IsNullOrWhiteSpace(entry.Title) ? $"Entry {i + 1}" : entry.Title);
             AddRow("Title", EntryText(entry.Title, CharacterRecords.ShortText, false, text => Save(Replace(entries, index, entry with { Title = text }))));
             AddRow("Involved", EntryText(entry.Involved, CharacterRecords.ShortText, false, text => Save(Replace(entries, index, entry with { Involved = text }))));
-            AddRow("Description", EntryText(entry.Description, format.LongText, true, text => Save(Replace(entries, index, entry with { Description = text }))));
+            AddRow("Description", WithCounter(EntryText(entry.Description, format.LongText, true, text => Save(Replace(entries, index, entry with { Description = text }))), format.LongText, "The box stops at this many characters."));
             if (entry.Title.Length == 0 || entry.Involved.Length == 0 || entry.Description.Length == 0)
                 AddWide(new TextBlock { Text = "The game's record editor asks for all three before it saves an entry.", Classes = { "hint", "warning" }, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(6, 2) });
             var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(6, 3) };

@@ -57,6 +57,9 @@ public sealed record AppSettings
 
     /// <summary>Where each fork's files come from, by fork id; a fork not listed is downloaded.</summary>
     public Dictionary<string, Core.Store.ForkSource> Sources { get; init; } = [];
+
+    /// <summary>The character files last opened or saved, newest first, for File > Recent.</summary>
+    public List<string> RecentFiles { get; init; } = [];
 }
 
 public sealed record MatchedServer(string Name, string Commit);
@@ -94,6 +97,8 @@ public partial class MainWindow
 
     private void SetUpFiles()
     {
+        SetUpUndo();
+        SetUpRecent();
         _autosave.Tick += (_, _) =>
         {
             _autosave.Stop();
@@ -154,6 +159,7 @@ public partial class MainWindow
             SetStatus($"Could not read settings, using the defaults: {e.Message}");
         }
         AutosaveItem.IsChecked = _settings.Autosave;
+        BuildRecentMenu();
         Controls.ColorSliders.Mode = _settings.ColorMode == Controls.ColorMode.Rgb ? Controls.ColorMode.Rgb : Controls.ColorMode.Hsv;
         BuildRandomParts();
         if (_session?.Content != null)
@@ -486,9 +492,11 @@ public partial class MainWindow
             _dirty = false;
             _settings = _settings with { WorkingFile = file.TryGetLocalPath(), WorkingFileHash = Fingerprint(text) };
             SaveSettings();
+            AddRecent(file.TryGetLocalPath());
             WriteAutosave();
             RefreshAll();
-            SetStatus($"{verb} {file.Name}. In the game, open the character editor and press Import.");
+            Flash(verb == "Saved" ? SaveButton : ExportButton, verb == "Saved" ? "Save" : "Export...", verb == "Saved" ? "Saved" : "Exported");
+            SetStatus($"{verb} {file.Name}. In SS14's character editor, click Import.");
             return true;
         }
         catch (Exception ex)
@@ -509,10 +517,17 @@ public partial class MainWindow
         });
         if (files.Count == 0)
             return;
+        await OpenFileAsync(files[0]);
+    }
 
+    // Opens a character file the user chose, or one from File > Recent.
+    private async Task OpenFileAsync(IStorageFile opened)
+    {
+        if (_session?.Content == null)
+            return;
         try
         {
-            await using var stream = await files[0].OpenReadAsync();
+            await using var stream = await opened.OpenReadAsync();
             var text = await Core.Profiles.CharacterFile.ReadTextAsync(stream);
             var wasOld = Core.Profiles.CharacterFile.Parse(text).IsOldModel;
             KeepPreviousWorkingCopy();
@@ -523,7 +538,7 @@ public partial class MainWindow
             _lastNode.Clear();
             // Paperdoll's own copies (the working copy, the previous one) are opened as new
             // characters, so Save never writes over them.
-            var local = files[0].TryGetLocalPath();
+            var local = opened.TryGetLocalPath();
             // Windows and Mac folders ignore letter case.
             var casing = OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
             var own = local != null && Path.GetFullPath(local).StartsWith(Path.GetFullPath(DataDirectory) + Path.DirectorySeparatorChar, casing);
@@ -531,9 +546,10 @@ public partial class MainWindow
                 ForgetWorkingFile();
             else
             {
-                _currentFile = files[0];
+                _currentFile = opened;
                 _settings = _settings with { WorkingFile = local, WorkingFileHash = Fingerprint(text) };
                 SaveSettings();
+                AddRecent(local);
             }
             _dirty = own;
             WriteAutosave();
@@ -542,12 +558,12 @@ public partial class MainWindow
             _refreshing = false;
             RefreshAll();
             var converted = wasOld && _session.Content?.Characters.Species.GetValueOrDefault(_session.Look!.Species)?.Old == null;
-            SetStatus($"Opened {files[0].Name}" + (converted ? ", converted from the old appearance model." : ".")
+            SetStatus($"Opened {opened.Name}" + (converted ? ", converted from the old appearance model." : ".")
                 + (own ? " It is one of Paperdoll's own copies, so Save asks where to keep it." : ""));
         }
         catch (Exception ex)
         {
-            SetStatus($"Could not open {files[0].Name}: {ex.Message}");
+            SetStatus($"Could not open {opened.Name}: {ex.Message}");
         }
     }
 

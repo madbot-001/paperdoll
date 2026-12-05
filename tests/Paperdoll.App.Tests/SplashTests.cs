@@ -194,6 +194,27 @@ public class SplashTests
         });
     }
 
+    [Fact]
+    public async Task Match_a_server_goes_on_to_the_servers_and_asks_again_when_none_is_chosen()
+    {
+        await using var editor = new EditorSession(new SourcedForkStore(new MemoryForkStore()));
+        await OnStart(() => Task.FromResult(editor), async (window, _) =>
+        {
+            DemoRoomTests.WaitFor(() => window.OwnedWindows.OfType<SourceWindow>().Any());
+            var ask = window.OwnedWindows.OfType<SourceWindow>().Single();
+            Find<RadioButton>(ask, "ServerChoice").IsChecked = true;
+            Click(Find<Button>(ask, "ContinueButton"));
+            DemoRoomTests.WaitFor(() => window.OwnedWindows.OfType<ServersWindow>().Any());
+
+            // Closing the list of servers without choosing one goes back to the question.
+            window.OwnedWindows.OfType<ServersWindow>().Single().Close();
+            DemoRoomTests.WaitFor(() => window.OwnedWindows.OfType<SourceWindow>().Any());
+            Assert.Null(editor.Fork);
+            window.OwnedWindows.OfType<SourceWindow>().Single().Close();
+            await window.Startup;
+        });
+    }
+
     // A made-up clone of Wizard's Den's repository, holding the test forks' body.
     private static string UpstreamClone(string? origin = "https://github.com/space-wizards/space-station-14.git")
     {

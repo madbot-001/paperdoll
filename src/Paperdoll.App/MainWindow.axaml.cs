@@ -32,6 +32,8 @@ public partial class MainWindow : Window
         _settle.Tick += (_, _) =>
         {
             _settle.Stop();
+            // A drag has paused: whatever it changes next is a step of its own.
+            _session?.EndLiveEdit();
             RefreshAll(keepInspector: true);
         };
         _liveColor = (color, apply) =>
@@ -271,6 +273,7 @@ public partial class MainWindow : Window
     {
         if (_session?.Content == null || _session.Look == null)
             return;
+        UpdateUndoState();
         _refreshing = true;
         try
         {
@@ -328,17 +331,21 @@ public partial class MainWindow : Window
         // Shortcut keys still reach here while a fork loads, which must not change anything.
         if (_session?.File == null || _refreshing || _loading)
             return;
+        var live = keepInspector || _keepInspector;
         try
         {
+            // Ticks of a slider drag are one step to undo.
+            _session.LiveEdit = live;
             var fixes = edit(_session);
+            _session.LiveEdit = false;
             MarkChanged();
-            var live = keepInspector || _keepInspector;
             RefreshAll(live, previewOnly: live);
             if (fixes.Count > 0)
                 SetStatus(fixes[^1].Message);
         }
         catch (Exception e)
         {
+            _session.LiveEdit = false;
             SetStatus(e.Message);
         }
     }
@@ -361,11 +368,16 @@ public partial class MainWindow : Window
 
     private async void OnMatchServer(object? sender, RoutedEventArgs e)
     {
-        if (_loading)
-            return;
+        if (!_loading)
+            await MatchServerAsync();
+    }
+
+    /// <summary>Asks which server, loads the fork at the version it runs. True if the fork loaded.</summary>
+    private async Task<bool> MatchServerAsync()
+    {
         CommitTyping();
         if (_session == null || await new ServersWindow().ShowDialog<ServerChoice?>(this) is not { } choice)
-            return;
+            return false;
         ForkInfo fork;
         string commit;
         string? previous;
@@ -381,12 +393,12 @@ public partial class MainWindow : Window
             catch (OperationCanceledException) when (cancel.IsCancellationRequested)
             {
                 SetStatus("Stopped.");
-                return;
+                return false;
             }
             catch (Exception ex)
             {
                 SetStatus($"Could not match {choice.Name}: {ex.Message}");
-                return;
+                return false;
             }
             finally
             {
@@ -401,7 +413,9 @@ public partial class MainWindow : Window
             SaveSettings();
             RefreshAll();
             SetStatus(status);
+            return true;
         }
+        return false;
     }
 
     /// <summary>
@@ -500,14 +514,31 @@ public partial class MainWindow : Window
                 return false;
             }
         }));
+        // With the launcher there, whether it holds a build to edit, which makes it the quickest way in.
+        var launcherReady = hasLauncher && await Task.Run(() =>
+        {
+            try
+            {
+                return LauncherCache.Scan(launcherFolders).Builds.Any(b => new ForkStatus(b.Fork, null).Editable);
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        });
         while (true)
         {
-            var choice = await new SourceWindow(hasLauncher ? null : "No SS14 launcher was found on this computer.").ShowDialog<ForkSourceKind?>(this);
-            if (choice == ForkSourceKind.Download)
+            var choice = await new SourceWindow(hasLauncher ? null : "No SS14 launcher was found on this computer.", launcherReady).ShowDialog<SourceChoice?>(this);
+            if (choice == SourceChoice.Server)
+            {
+                if (!await MatchServerAsync())
+                    continue;
+            }
+            else if (choice == SourceChoice.Download)
                 await ShowForksAsync();
-            else if (choice == ForkSourceKind.Folder && await GameFolderChoice.ChooseAsync(this, PickFolder, null, SetStatus) is { } chosen)
+            else if (choice == SourceChoice.Folder && await GameFolderChoice.ChooseAsync(this, PickFolder, null, SetStatus) is { } chosen)
                 await LoadFromSourceAsync(chosen.Fork, ForkSource.FromFolder(chosen.Folder));
-            else if (choice == ForkSourceKind.Launcher)
+            else if (choice == SourceChoice.Launcher)
             {
                 var scan = await Task.Run(() => LauncherCache.Scan(launcherFolders));
                 if (await new LauncherBuildsWindow(scan, null).ShowDialog<LauncherBuild?>(this) is not { } build)

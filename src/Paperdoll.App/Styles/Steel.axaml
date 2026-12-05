@@ -415,6 +415,10 @@
   <Style Selector="RadioButton.tab:checked /template/ ContentPresenter">
     <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
   </Style>
+  <!-- A tab with something to read, such as Messages with changes listed. -->
+  <Style Selector="RadioButton.tab.alert /template/ ContentPresenter">
+    <Setter Property="Foreground" Value="{StaticResource AmberBrush}" />
+  </Style>
 
   <Style Selector="Border.statusbar">
     <Setter Property="Background" Value="{StaticResource ChromeBrush}" />

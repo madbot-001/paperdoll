@@ -11,6 +11,7 @@
       <MenuItem Header="_File">
         <MenuItem Header="_New Character" Click="OnNew" InputGesture="Ctrl+N" HotKey="Ctrl+N" />
         <MenuItem Header="_Open..." Click="OnOpen" InputGesture="Ctrl+O" HotKey="Ctrl+O" />
+        <MenuItem Name="RecentMenu" Header="_Recent" />
         <MenuItem Header="_Save" Click="OnSave" InputGesture="Ctrl+S" HotKey="Ctrl+S" />
         <MenuItem Header="_Randomise" Click="OnRandom" InputGesture="Ctrl+R" HotKey="Ctrl+R" />
         <MenuItem Header="_Export..." Click="OnExport" InputGesture="Ctrl+E" HotKey="Ctrl+E" />
@@ -20,6 +21,10 @@
         <MenuItem Header="Files on this _computer..." Click="OnFiles" />
         <Separator />
         <MenuItem Header="E_xit" Click="OnExit" />
+      </MenuItem>
+      <MenuItem Header="_Edit">
+        <MenuItem Name="UndoItem" Header="_Undo" Click="OnUndo" InputGesture="Ctrl+Z" HotKey="Ctrl+Z" IsEnabled="False" />
+        <MenuItem Name="RedoItem" Header="_Redo" Click="OnRedo" InputGesture="Ctrl+Y" HotKey="Ctrl+Y" IsEnabled="False" />
       </MenuItem>
       <MenuItem Header="F_ork">
         <MenuItem Header="_Forks..." Click="OnForks" />
@@ -34,10 +39,12 @@
     </Menu>
 
     <Border Name="Toolbar" Classes="toolbar" DockPanel.Dock="Top">
-      <StackPanel Orientation="Horizontal" Spacing="1">
+      <!-- Wraps onto a second row while the window is too narrow for one. -->
+      <WrapPanel ItemSpacing="1" LineSpacing="1">
         <Button Classes="tool" Content="New" Click="OnNew" ToolTip.Tip="New character (Ctrl+N)" />
         <Button Classes="tool" Content="Open..." Click="OnOpen" ToolTip.Tip="Open an exported character (Ctrl+O)" />
-        <Button Classes="tool" Content="Export..." Click="OnExport" ToolTip.Tip="Export for the lobby's Import button (Ctrl+E)" />
+        <Button Name="SaveButton" Classes="tool" Content="Save" Click="OnSave" ToolTip.Tip="Save to the file this character was opened from or last saved to (Ctrl+S)" />
+        <Button Name="ExportButton" Classes="tool" Content="Export..." Click="OnExport" ToolTip.Tip="Export saves a .yml file: in SS14's character editor, click Import. (Ctrl+E)" />
         <Button Classes="tool" Content="Picture..." Click="OnShare" ToolTip.Tip="Make a picture of the character to share (Ctrl+P)" />
         <Button Name="PictureKindsButton" Classes="tool" Content="▾" Padding="3,2" ToolTip.Tip="A picture of this character, or of several together">
           <Button.Flyout>
@@ -56,15 +63,17 @@
             </Flyout>
           </Button.Flyout>
         </Button>
+        <Button Name="UndoButton" Classes="tool" Content="Undo" Click="OnUndo" IsEnabled="False" ToolTip.Tip="Take back the last change (Ctrl+Z)" />
         <Rectangle Classes="divider" />
         <Button Name="WardrobeButton" Classes="tool" Content="Wardrobe" Click="OnWardrobeMode"
                 ToolTip.Tip="Try any of the fork's clothing on in the preview. Off, the preview wears the job's outfit as the game shows it; what was tried on is kept." />
         <Rectangle Classes="divider" />
         <TextBlock Classes="hint" Text="Fork" Margin="2,0,6,0" />
-        <ComboBox Name="ForkBox" Width="210" SelectionChanged="OnForkChosen" />
+        <ComboBox Name="ForkBox" Width="180" SelectionChanged="OnForkChosen" />
         <Button Classes="tool" Content="Update" Click="OnUpdateFork" ToolTip.Tip="Download the fork's newest version" />
+        <Button Classes="tool" Content="Match server..." Click="OnMatchServer" ToolTip.Tip="Match the fork to the version a server runs" />
         <Button Classes="tool" Content="Forks..." Click="OnForks" ToolTip.Tip="Download, open or remove forks" />
-      </StackPanel>
+      </WrapPanel>
     </Border>
 
     <Border Classes="statusbar" DockPanel.Dock="Bottom">

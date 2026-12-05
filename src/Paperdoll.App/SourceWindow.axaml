@@ -11,6 +11,9 @@
     </StackPanel>
     <StackPanel Spacing="2">
       <TextBlock Text="Where should Paperdoll get the game's files?" FontWeight="SemiBold" Margin="0,0,0,8" />
+      <RadioButton Name="ServerChoice" GroupName="source" Content="Match a server" />
+      <TextBlock Classes="hint" TextWrapping="Wrap" Margin="26,0,0,8"
+                 Text="Pick the server you play on. Paperdoll gets the fork it runs, at the version it runs." />
       <RadioButton Name="DownloadChoice" GroupName="source" Content="Download" IsChecked="True" />
       <TextBlock Classes="hint" TextWrapping="Wrap" Margin="26,0,0,8"
                  Text="Any fork, at its newest version. Needs a download of about 10 to 30 MB per fork." />
@@ -20,6 +23,8 @@
       <RadioButton Name="LauncherChoice" GroupName="source" Content="SS14 launcher" />
       <TextBlock Name="LauncherHint" Classes="hint" TextWrapping="Wrap" Margin="26,0,0,0"
                  Text="A fork the SS14 launcher on this computer has already downloaded. Nothing is downloaded; its files are copied into Paperdoll's folder, and the launcher is never changed." />
+      <TextBlock Name="LauncherReady" FontWeight="SemiBold" TextWrapping="Wrap" Margin="26,2,0,0" IsVisible="False"
+                 Text="Recommended: found your SS14 launcher, ready now with no download." />
     </StackPanel>
   </DockPanel>
 </Window>
