@@ -39,7 +39,8 @@ public partial class GroupPictureWindow : Window
     public GroupPictureWindow() => InitializeComponent();
 
     /// <param name="first">The character to start with, as the main window shows it.</param>
-    public GroupPictureWindow(EditorSession session, CastMember? first, GroupOptions options, Action<GroupOptions> remember) : this()
+    /// <param name="rooms">The demo rooms to offer; without them, only the lineup.</param>
+    public GroupPictureWindow(EditorSession session, CastMember? first, GroupOptions options, Action<GroupOptions> remember, Core.Rooms.RoomCatalog? rooms = null) : this()
     {
         _session = session;
         _remember = remember;
@@ -66,10 +67,10 @@ public partial class GroupPictureWindow : Window
         TransparentButton.IsChecked = options.Background == ShareBackground.Transparent;
         NamesBox.IsChecked = options.Names;
         CreditBox.IsChecked = options.Credit;
-        _reading = false;
-
         if (first != null)
             _cast.Add((first, session.RenderCast(first)));
+        SetUpRooms(rooms, options);
+        _reading = false;
         RefreshList(_cast.Count > 0 ? 0 : -1);
         Redraw();
 
@@ -82,6 +83,9 @@ public partial class GroupPictureWindow : Window
             _cast.Clear();
             _picture?.Dispose();
             _shown?.Dispose();
+            _roomArea?.Area.Dispose();
+            _roomArea = null;
+            _roomCancel?.Cancel();
         };
     }
 
@@ -218,6 +222,9 @@ public partial class GroupPictureWindow : Window
         WarningText.IsVisible = member?.Fixes.Count > 0;
         WarningText.Text = member?.Fixes.Count > 0 ? "⚠ " + Warnings(member) : "";
         _reading = false;
+        // The mark round the selected character in the room moves with the selection.
+        if (_options.Layout == GroupLayout.DemoRoom && _roomView != null && _picture != null)
+            Show(Marked(_picture));
     }
 
     // Puts a changed member in place of the selected one, drawing it again only if its picture changes.
@@ -296,7 +303,7 @@ public partial class GroupPictureWindow : Window
     {
         if (Selected is not { } member || _session == null)
             return;
-        _cast.Insert(CastList.SelectedIndex + 1, (member, _session.RenderCast(member)));
+        _cast.Insert(CastList.SelectedIndex + 1, (member with { Place = null }, _session.RenderCast(member)));
         RefreshList(CastList.SelectedIndex + 1);
         Redraw();
     }
@@ -319,6 +326,10 @@ public partial class GroupPictureWindow : Window
             return;
         _options = _options with
         {
+            Layout = RoomButton.IsChecked == true ? GroupLayout.DemoRoom : GroupLayout.Lineup,
+            Room = ChosenRoom()?.Id,
+            RoomTiles = RoomViews[Math.Max(0, RoomShownBox.SelectedIndex)],
+            Lit = LightingBox.IsChecked == true,
             Spacing = Spacings[Math.Max(0, SpacingBox.SelectedIndex)],
             WrapAfter = GroupOptions.WrapChoices[Math.Max(0, WrapBox.SelectedIndex)],
             Zoom = Zooms[Math.Max(0, SizeBox.SelectedIndex)],
@@ -328,6 +339,7 @@ public partial class GroupPictureWindow : Window
             Credit = CreditBox.IsChecked == true,
         };
         _remember?.Invoke(_options);
+        ShowLayout();
         Redraw();
     }
 
@@ -339,6 +351,9 @@ public partial class GroupPictureWindow : Window
             return;
         var members = _cast.Select(c => c.Member).ToList();
         var credits = _session.CastCredits(members);
+        if (_options.Layout == GroupLayout.DemoRoom && RedrawRoom(credits, PictureTitle))
+            return;
+        _roomView = null;
         FullCredits = CreditsText(members, credits);
         var figures = _cast.Select(c => new GroupFigure(c.Sprite, _session.CastScale(c.Member), c.Member.Name)).ToList();
         var words = new GroupPicture.Words(PictureTitle, CreditLine(credits));
@@ -346,23 +361,33 @@ public partial class GroupPictureWindow : Window
         _picture?.Dispose();
         _picture = GroupPicture.Compose(figures, _options, words);
         var zoom = GroupPicture.Arrange(figures, _options, words).Zoom;
-        var shown = FloorCanvas.ToAvalonia(_picture);
-        PictureImage.Source = shown;
-        _shown?.Dispose();
-        _shown = shown;
+        Show(_picture.Copy());
+        // While the demo room loads, the lineup stands in and says so.
+        if (_options.Layout == GroupLayout.DemoRoom && ChosenRoom() != null && _cast.Count > 0)
+            return;
         SizeText.Text = _cast.Count == 0
             ? "Add characters to make a picture: Add .yml..., or drop .yml files on this window."
             : $"{_picture.Width} × {_picture.Height} pixels"
               + (zoom < Math.Clamp(_options.Zoom, 1, 16) ? $" (drawn at {zoom}× to stay within {SharePicture.MaxSide} pixels)" : $" ({zoom}×)");
     }
 
-    // One line for the picture: where the sprites come from and their licences.
-    private string CreditLine(IReadOnlyList<CreditLine> credits)
+    // Shows a picture in the window, taking it; the one shown before goes.
+    private void Show(SKBitmap picture)
+    {
+        var shown = FloorCanvas.ToAvalonia(picture);
+        picture.Dispose();
+        PictureImage.Source = shown;
+        _shown?.Dispose();
+        _shown = shown;
+    }
+
+    // One line for the picture: where the sprites (and the room's, if any) come from and their licences.
+    private string CreditLine(IReadOnlyList<CreditLine> credits, bool room = false)
     {
         if (credits.Count == 0)
             return "";
         var licences = credits.Select(c => c.License ?? "licence not stated").Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal);
-        return $"Sprites from {_session!.Fork!.Name} for Space Station 14, {string.Join(", ", licences)}";
+        return $"{(room ? "Sprites and room" : "Sprites")} from {_session!.Fork!.Name} for Space Station 14, {string.Join(", ", licences)}";
     }
 
     // Every sprite in the picture with its licence and authors, once each, to post along with it.
@@ -406,7 +431,9 @@ public partial class GroupPictureWindow : Window
         {
             if (Clipboard == null)
                 throw new InvalidOperationException("there is no clipboard to copy to");
-            await Clipboard.SetBitmapAsync(_shown);
+            // The picture as saved, without the mark round the selected character.
+            using var clean = FloorCanvas.ToAvalonia(_picture);
+            await Clipboard.SetBitmapAsync(clean);
             StatusText.Text = "Copied. Paste it wherever you want to share it.";
         }
         catch (Exception ex)

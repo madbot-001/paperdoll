@@ -88,6 +88,34 @@ public class GroupPictureScreenshotTests
                 Save(window, window, name);
                 window.Close();
             }
+
+            // The demo room, close round the cast and whole, lit by its lamps.
+            var rooms = Core.Rooms.RoomCatalog.Load(null);
+            foreach (var (name, options) in new[]
+            {
+                ("room", new GroupOptions(Layout: GroupLayout.DemoRoom, Room: "bar")),
+                ("room-whole", new GroupOptions(Layout: GroupLayout.DemoRoom, Room: "bar", RoomTiles: ShareOptions.WholeRoom, Zoom: 3)),
+            })
+            {
+                var window = new GroupPictureWindow(editor, editor.CastFromOpen(), options, _ => { }, rooms) { Width = 1040, Height = 640 };
+                window.Show();
+                Dispatcher.UIThread.RunJobs();
+                await window.AddPathsAsync(files.Take(4));
+                var until = DateTime.UtcNow.AddSeconds(60);
+                while (window.RoomView == null && DateTime.UtcNow < until)
+                {
+                    Dispatcher.UIThread.RunJobs();
+                    await Task.Delay(20);
+                }
+                var timer = System.Diagnostics.Stopwatch.StartNew();
+                window.FindControl<TextBox>("TitleBox")!.Text = "Last orders";
+                window.FindControl<ListBox>("CastList")!.SelectedIndex = 1;
+                window.MoveSelected(window.Cast[1].Place!.Value + new System.Numerics.Vector2(-1, 0));
+                Dispatcher.UIThread.RunJobs();
+                File.WriteAllText(Path.Combine(output!, name + "-timing.txt"), $"redraw after a move: {timer.ElapsedMilliseconds} ms; {window.FindControl<TextBlock>("SizeText")!.Text}; {window.FindControl<TextBlock>("StatusText")!.Text}");
+                Save(window, window, name);
+                window.Close();
+            }
             return true;
         }, ct);
     }

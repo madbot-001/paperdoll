@@ -32,8 +32,10 @@ public enum GroupSpacing
 /// <param name="Credit">A line naming where the sprites come from and their licences.</param>
 /// <param name="RoomTiles">How much of the demo room shows: 0 close round the cast, or <see cref="ShareOptions.WholeRoom"/>.</param>
 /// <param name="Lit">Whether the demo room's lights light it.</param>
+/// <param name="Room">The id of the demo room; null, or one no longer there, is the first character's job's room.</param>
 public sealed record GroupOptions(GroupLayout Layout = GroupLayout.Lineup, GroupSpacing Spacing = GroupSpacing.Normal, int WrapAfter = 0,
-    ShareBackground Background = ShareBackground.Floor, int Zoom = 4, bool Names = true, bool Credit = true, int RoomTiles = 0, bool Lit = true)
+    ShareBackground Background = ShareBackground.Floor, int Zoom = 4, bool Names = true, bool Credit = true, int RoomTiles = 0, bool Lit = true,
+    string? Room = null)
 {
     /// <summary>The row lengths offered; 0 is one row.</summary>
     public static readonly int[] WrapChoices = [0, 4, 5, 6, 8];
@@ -169,15 +171,30 @@ public static class GroupPicture
         }).ToList();
 
         // The words under the picture: the names when they do not go under each character, the title, the credit.
+        var text = Lines(options.Names && !namesUnder ? cast.Select(c => c.Name).ToList() : [],
+            rows > 1 ? "Left to right, row by row: " : "Left to right: ", options, words, zoom, figuresWidth);
+        var (textWidth, textHeight) = Measure(text, zoom);
+
+        var width = Math.Max(figuresWidth, textWidth);
+        // A caption wider than the characters centres them.
+        var shift = (width - figuresWidth) / 2f;
+        if (shift > 0)
+            places = places.Select(p => p with { Sprite = SKRect.Create(p.Sprite.Left + shift, p.Sprite.Top, p.Sprite.Width, p.Sprite.Height), SlotLeft = p.SlotLeft + shift, SlotRight = p.SlotRight + shift }).ToList();
+        return new Arrangement(width, figuresHeight + textHeight, zoom, figuresHeight, places, text, namesUnder);
+    }
+
+    // The lines under a picture: the names, broken into lines about as wide as the picture so a
+    // long cast does not widen it, then the title and the credit.
+    private static List<(string Text, float Size, SKColor Color)> Lines(IReadOnlyList<string> names, string lead, GroupOptions options, Words words, int zoom, int width)
+    {
         var text = new List<(string Text, float Size, SKColor Color)>();
-        if (options.Names && !namesUnder && cast.Count > 0)
+        if (names.Count > 0)
         {
-            // Broken into lines about as wide as the characters, so a long cast does not widen the picture.
             var size = 4.5f * zoom;
             using var font = SharePicture.Font(size);
-            var limit = Math.Max(figuresWidth - 12 * zoom, 60 * zoom);
-            var line = (rows > 1 ? "Left to right, row by row: " : "Left to right: ") + cast[0].Name;
-            foreach (var name in cast.Skip(1).Select(c => c.Name))
+            var limit = Math.Max(width - 12 * zoom, 60 * zoom);
+            var line = lead + names[0];
+            foreach (var name in names.Skip(1))
             {
                 if (font.MeasureText(line + " · " + name) > limit)
                 {
@@ -193,21 +210,56 @@ public static class GroupPicture
             text.Add((words.Title, 6 * zoom, SharePicture.TitleInk));
         if (options.Credit && words.Credit.Length > 0)
             text.Add((words.Credit, Math.Max(11, 3 * zoom), SharePicture.CreditInk));
-        var textPad = 6 * zoom;
-        var textWidth = 0;
+        return text;
+    }
+
+    private static (int Width, int Height) Measure(IReadOnlyList<(string Text, float Size, SKColor Color)> text, int zoom)
+    {
+        var pad = 6 * zoom;
+        var width = 0;
         foreach (var (line, size, _) in text)
         {
             using var font = SharePicture.Font(size);
-            textWidth = Math.Max(textWidth, (int)Math.Ceiling(font.MeasureText(line)) + 2 * textPad);
+            width = Math.Max(width, (int)Math.Ceiling(font.MeasureText(line)) + 2 * pad);
         }
-        var textHeight = text.Count == 0 ? 0 : (int)Math.Ceiling(text.Sum(l => l.Size * 1.35f)) + 2 * textPad;
+        return (width, text.Count == 0 ? 0 : (int)Math.Ceiling(text.Sum(l => l.Size * 1.35f)) + 2 * pad);
+    }
 
-        var width = Math.Max(figuresWidth, textWidth);
-        // A caption wider than the characters centres them.
-        var shift = (width - figuresWidth) / 2f;
-        if (shift > 0)
-            places = places.Select(p => p with { Sprite = SKRect.Create(p.Sprite.Left + shift, p.Sprite.Top, p.Sprite.Width, p.Sprite.Height), SlotLeft = p.SlotLeft + shift, SlotRight = p.SlotRight + shift }).ToList();
-        return new Arrangement(width, figuresHeight + textHeight, zoom, figuresHeight, places, text, namesUnder);
+    // The lines under the part the characters stand in, centred.
+    private static void DrawLines(SKCanvas canvas, IReadOnlyList<(string Text, float Size, SKColor Color)> lines, int width, int top, bool edged, int zoom)
+    {
+        var baseline = top + 6f * zoom;
+        foreach (var (line, size, color) in lines)
+        {
+            using var font = SharePicture.Font(size);
+            baseline += (float)Math.Ceiling(size * 1.1f);
+            SharePicture.DrawWords(canvas, line, width / 2f, baseline, SKTextAlign.Center, font, color, edged, zoom);
+            baseline += (float)Math.Ceiling(size * 0.25f);
+        }
+    }
+
+    /// <summary>
+    /// The size of a picture of the demo room drawn this big, with the words under it, and where the
+    /// room's left edge falls in it (a caption wider than the room centres it).
+    /// </summary>
+    public static (int Width, int Height, int RoomLeft) RoomSize(int roomWidth, int roomHeight, IReadOnlyList<string> namesLeftToRight, GroupOptions options, Words words, int zoom)
+    {
+        var (textWidth, textHeight) = Measure(Lines(options.Names ? namesLeftToRight : [], "Left to right: ", options, words, zoom, roomWidth), zoom);
+        var width = Math.Max(roomWidth, textWidth);
+        return (width, roomHeight + textHeight, (width - roomWidth) / 2);
+    }
+
+    /// <summary>A picture of the demo room as drawn, with the names, left to right, the title and the credit under it.</summary>
+    public static SKBitmap ComposeRoom(SKBitmap room, IReadOnlyList<string> namesLeftToRight, GroupOptions options, Words words, int zoom)
+    {
+        var lines = Lines(options.Names ? namesLeftToRight : [], "Left to right: ", options, words, zoom, room.Width);
+        var (width, height, left) = RoomSize(room.Width, room.Height, namesLeftToRight, options, words, zoom);
+        var picture = new SKBitmap(Math.Max(1, width), Math.Max(1, height), SKColorType.Rgba8888, SKAlphaType.Premul);
+        using var canvas = new SKCanvas(picture);
+        canvas.Clear(SharePicture.FrameColor);
+        canvas.DrawBitmap(room, left, 0);
+        DrawLines(canvas, lines, width, room.Height, false, zoom);
+        return picture;
     }
 
     /// <summary>Draws a lineup; the zoom it was drawn at is <see cref="Arrange"/>'s.</summary>
@@ -248,14 +300,7 @@ public static class GroupPicture
             }
         }
 
-        var baseline = layout.FiguresHeight + 6f * zoom;
-        foreach (var (line, size, color) in layout.Lines)
-        {
-            using var font = SharePicture.Font(size);
-            baseline += (float)Math.Ceiling(size * 1.1f);
-            SharePicture.DrawWords(canvas, line, layout.Width / 2f, baseline, SKTextAlign.Center, font, color, transparent, zoom);
-            baseline += (float)Math.Ceiling(size * 0.25f);
-        }
+        DrawLines(canvas, layout.Lines, layout.Width, layout.FiguresHeight, transparent, zoom);
         return picture;
     }
 

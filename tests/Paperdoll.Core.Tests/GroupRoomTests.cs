@@ -1,0 +1,114 @@
+using System.Numerics;
+using Paperdoll.Core.Rendering;
+using Paperdoll.Core.Rooms;
+using SkiaSharp;
+
+namespace Paperdoll.Core.Tests;
+
+/// <summary>Several characters standing in one demo room, on made-up fork "r".</summary>
+public class GroupRoomTests
+{
+    private static readonly SKColor Magenta = new(200, 30, 200), Cyan = new(30, 200, 200);
+
+    private static SKBitmap Solid(SKColor color)
+    {
+        var sprite = new SKBitmap(32, 32, SKColorType.Rgba8888, SKAlphaType.Premul);
+        sprite.Erase(color);
+        return sprite;
+    }
+
+    private static async Task<RoomScene> Scene(string text)
+    {
+        var session = TestForks.Session();
+        await session.LoadForkAsync(TestRooms.Fork, update: false, ct: TestContext.Current.CancellationToken);
+        return await session.RoomAsync(Room.TryParse(text, out var problem) ?? throw new InvalidDataException(problem), TestContext.Current.CancellationToken);
+    }
+
+    // The picture's pixel at a point of the room, in tiles.
+    private static SKColor At(GroupRoomPicture picture, float x, float y) =>
+        picture.Picture.GetPixel((int)((x - picture.Extent.MinX) * 32 * picture.Zoom), (int)((picture.Extent.MaxY - y) * 32 * picture.Zoom));
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    public async Task A_railing_between_two_rows_draws_over_the_one_behind_and_under_the_one_in_front(int zoom)
+    {
+        // The railing stands on square (1, 0), its picture raised half a square: it covers y 0.5 to 1.5.
+        var scene = await Scene(TestRooms.Room);
+        using var behind = Solid(Magenta);
+        using var front = Solid(Cyan);
+
+        var picture = scene.PaintGroup(SKColors.Black, [new(behind, 1, 1, new Vector2(1.5f, 1.5f)), new(front, 1, 1, new Vector2(1.5f, 0.5f))], zoom: zoom);
+
+        Assert.Equal(Magenta, At(picture, 1.5f, 1.8f));
+        Assert.Equal(TestRooms.Yellow, At(picture, 1.5f, 1.2f));
+        Assert.Equal(Cyan, At(picture, 1.5f, 0.7f));
+        Assert.Equal(Cyan, At(picture, 1.5f, 0.2f));
+        // The crate west of the back character's square is still drawn, the paint east of it and the floor north-east.
+        Assert.Equal(TestRooms.Green, At(picture, 0.5f, 1.5f));
+        Assert.Equal(new SKColor(0xFF, 0x80, 0x00), At(picture, 2.5f, 1.8f));
+        Assert.Equal(TestRooms.Blue, At(picture, 2.5f, 2.5f));
+        Assert.Equal((picture.Extent.MaxX - picture.Extent.MinX) * 32 * zoom, picture.Picture.Width);
+        picture.Picture.Dispose();
+    }
+
+    [Fact]
+    public async Task A_character_alone_is_drawn_as_the_single_picture_draws_it()
+    {
+        var scene = await Scene(TestRooms.Room);
+        using var sprite = Solid(Magenta);
+        var single = scene.Paint(SKColors.Black);
+        var stand = new Vector2(scene.Room.Stand.X + 0.5f, scene.Room.Stand.Y + 0.5f);
+
+        var group = scene.PaintGroup(SKColors.Black, [new(sprite, 1, 1, stand)]);
+
+        // The single picture: what is under the character, the character, then what is over it.
+        using var expected = new SKBitmap(single.Below.Width, single.Below.Height, SKColorType.Rgba8888, SKAlphaType.Premul);
+        using (var canvas = new SKCanvas(expected))
+        {
+            canvas.Clear(SKColors.Transparent);
+            canvas.DrawImage(single.Below, 0, 0);
+            canvas.DrawBitmap(sprite, single.StandLeft, single.StandTop);
+            canvas.DrawImage(single.Above, 0, 0);
+        }
+        Assert.Equal((expected.Width, expected.Height), (group.Picture.Width, group.Picture.Height));
+        Assert.Equal(expected.Pixels, group.Picture.Pixels);
+        group.Picture.Dispose();
+    }
+
+    [Fact]
+    public async Task Each_character_is_lit_where_it_stands_and_its_unshaded_layers_keep_their_colour()
+    {
+        // The lamp is on square (0, 1); one character stands beside it, one three squares east.
+        var scene = await Scene(TestRooms.LitRoom);
+        Assert.NotNull(scene.Light);
+        using var near = TestRooms.Wearing("GlowVest");
+        using var far = TestRooms.Wearing("GlowVest");
+
+        var picture = scene.PaintGroup(SKColors.Black, [new(near, 1, 1, new Vector2(1.5f, 1.5f)), new(far, 1, 1, new Vector2(3.5f, 2.5f))], lit: true);
+
+        // A pixel of each vest's green, and of its strip, which is drawn unshaded.
+        SKColor Vest(Vector2 place, int x, int y) => picture.Picture.GetPixel(
+            (int)((place.X - 0.5f - picture.Extent.MinX) * 32) + x, (int)((picture.Extent.MaxY - place.Y - 0.5f) * 32) + y);
+        var nearVest = Vest(new(1.5f, 1.5f), 16, 20);
+        var farVest = Vest(new(3.5f, 2.5f), 16, 20);
+        Assert.True(nearVest.Green > farVest.Green, $"{nearVest} beside the lamp, {farVest} away from it");
+        Assert.True(farVest.Green < TestRooms.Vest.Green);
+        Assert.Equal(TestRooms.VestStrip, Vest(new(1.5f, 1.5f), 16, 12));
+        Assert.Equal(TestRooms.VestStrip, Vest(new(3.5f, 2.5f), 16, 12));
+        picture.Picture.Dispose();
+    }
+
+    [Fact]
+    public async Task A_character_outside_the_room_widens_the_picture()
+    {
+        var scene = await Scene(TestRooms.Room);
+        using var sprite = Solid(Magenta);
+
+        var picture = scene.PaintGroup(SKColors.Black, [new(sprite, 1, 1, new Vector2(scene.Extent().MaxX + 2.5f, 1.5f))]);
+
+        Assert.Equal(scene.Extent().MaxX + 3, picture.Extent.MaxX);
+        Assert.Equal(Magenta, At(picture, scene.Extent().MaxX + 2.5f, 1.5f));
+        picture.Picture.Dispose();
+    }
+}

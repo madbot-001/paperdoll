@@ -45,21 +45,36 @@
         <TextBlock Classes="hint" Text="Layout" />
         <StackPanel Orientation="Horizontal" Spacing="10">
           <RadioButton Name="LineupButton" GroupName="layout" Content="Lineup" IsChecked="True" IsCheckedChanged="OnOptionChanged" />
-          <RadioButton Name="RoomButton" GroupName="layout" Content="Demo room" IsCheckedChanged="OnOptionChanged" IsVisible="False" />
+          <RadioButton Name="RoomButton" GroupName="layout" Content="Demo room" IsCheckedChanged="OnOptionChanged" IsVisible="False"
+                       ToolTip.Tip="Stand the characters in a demo room drawn from the fork's sprites" />
         </StackPanel>
-        <Grid ColumnDefinitions="64,*" RowDefinitions="Auto,Auto,Auto" Margin="0,2,0,0">
+        <Grid Name="LineupPanel" ColumnDefinitions="64,*" RowDefinitions="Auto,Auto" Margin="0,2,0,0">
           <TextBlock Classes="hint" Text="Spacing" VerticalAlignment="Center" />
           <ComboBox Name="SpacingBox" Grid.Column="1" HorizontalAlignment="Stretch" SelectionChanged="OnSelectionChanged" />
           <TextBlock Name="WrapText" Grid.Row="1" Classes="hint" Text="Row of" VerticalAlignment="Center" />
           <ComboBox Name="WrapBox" Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch" Margin="0,3,0,0" SelectionChanged="OnSelectionChanged"
                     ToolTip.Tip="How many characters stand in a row before the next row begins" />
-          <TextBlock Grid.Row="2" Classes="hint" Text="Size" VerticalAlignment="Center" />
-          <ComboBox Name="SizeBox" Grid.Row="2" Grid.Column="1" HorizontalAlignment="Stretch" Margin="0,3,0,0" SelectionChanged="OnSelectionChanged" />
         </Grid>
-        <TextBlock Classes="hint" Text="Background" Margin="0,4,0,0" />
-        <RadioButton Name="FloorButton" GroupName="background" Content="Station floor" IsChecked="True" IsCheckedChanged="OnOptionChanged" />
-        <RadioButton Name="PlainButton" GroupName="background" Content="Flat colour" IsCheckedChanged="OnOptionChanged" />
-        <RadioButton Name="TransparentButton" GroupName="background" Content="Transparent" IsCheckedChanged="OnOptionChanged" />
+        <Grid Name="RoomPanel" ColumnDefinitions="64,*" RowDefinitions="Auto,Auto,Auto,Auto" Margin="0,2,0,0" IsVisible="False">
+          <TextBlock Classes="hint" Text="Room" VerticalAlignment="Center" />
+          <ComboBox Name="RoomBox" Grid.Column="1" HorizontalAlignment="Stretch" SelectionChanged="OnSelectionChanged" />
+          <TextBlock Grid.Row="1" Classes="hint" Text="Shown" VerticalAlignment="Center" />
+          <ComboBox Name="RoomShownBox" Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch" Margin="0,3,0,0" SelectionChanged="OnSelectionChanged" />
+          <CheckBox Name="LightingBox" Grid.Row="2" Grid.Column="1" Content="Lighting" Margin="0,3,0,0" IsCheckedChanged="OnOptionChanged"
+                    ToolTip.Tip="Light the room and the characters by the room's own lamps, as in the game" />
+          <TextBlock Grid.Row="3" Grid.ColumnSpan="2" Classes="hint" TextWrapping="Wrap" Margin="0,3,0,0"
+                     Text="Click a character in the picture to pick it, and drag it to move it. Hold Shift for half squares." />
+        </Grid>
+        <Grid ColumnDefinitions="64,*" Margin="0,3,0,0">
+          <TextBlock Classes="hint" Text="Size" VerticalAlignment="Center" />
+          <ComboBox Name="SizeBox" Grid.Column="1" HorizontalAlignment="Stretch" SelectionChanged="OnSelectionChanged" />
+        </Grid>
+        <StackPanel Name="BackgroundPanel" Spacing="3">
+          <TextBlock Classes="hint" Text="Background" Margin="0,4,0,0" />
+          <RadioButton Name="FloorButton" GroupName="background" Content="Station floor" IsChecked="True" IsCheckedChanged="OnOptionChanged" />
+          <RadioButton Name="PlainButton" GroupName="background" Content="Flat colour" IsCheckedChanged="OnOptionChanged" />
+          <RadioButton Name="TransparentButton" GroupName="background" Content="Transparent" IsCheckedChanged="OnOptionChanged" />
+        </StackPanel>
         <TextBlock Classes="hint" Text="Words" Margin="0,4,0,0" />
         <TextBox Name="TitleBox" PlaceholderText="Title under the picture" TextChanged="OnTitleChanged" />
         <CheckBox Name="NamesBox" Content="Names under the characters" IsCheckedChanged="OnOptionChanged"
@@ -76,7 +91,8 @@
         <TextBlock Name="SizeText" DockPanel.Dock="Bottom" Classes="hint" Margin="6,3" />
         <!-- Shrunk to fit when bigger than the window; saved and copied at full size. -->
         <Image Name="PictureImage" Stretch="Uniform" StretchDirection="DownOnly" RenderOptions.BitmapInterpolationMode="HighQuality"
-               HorizontalAlignment="Center" VerticalAlignment="Center" Margin="8" />
+               HorizontalAlignment="Center" VerticalAlignment="Center" Margin="8"
+               PointerPressed="OnPicturePressed" PointerMoved="OnPictureMoved" PointerReleased="OnPictureReleased" />
       </DockPanel>
     </Border>
   </DockPanel>

@@ -17,7 +17,7 @@ public partial class MainWindow
             {
                 _settings = _settings with { GroupPicture = options };
                 SaveSettings();
-            }).ShowDialog(this);
+            }, Rooms()).ShowDialog(this);
         }
         catch (Exception ex)
         {
