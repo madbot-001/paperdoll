@@ -222,6 +222,7 @@ public sealed partial class EditorSession : IAsyncDisposable
             (load.Fork, load.Content, load.Renderer, load.Textures, load.File, load.Fixes, load.Look, load.BeforeSwitch);
         _available.Clear();
         ClearDressUp();
+        ClearHistory();
         ForgetOtherFolderVersions(load.Content.Commit);
     }
 
@@ -334,6 +335,7 @@ public sealed partial class EditorSession : IAsyncDisposable
         var (fixes, look) = Checked(file);
         (File, LastFixes, Look, _beforeSwitch) = (file, fixes, look, null);
         ClearDressUp();
+        ClearHistory();
     }
 
     // A new character of a species, as the lobby starts one.
@@ -820,6 +822,7 @@ public sealed partial class EditorSession : IAsyncDisposable
         var (fixes, look) = Checked(file);
         (File, LastFixes, Look, _beforeSwitch) = (file, fixes, look, keepUntilEdited && fixes.Count > 0 ? yaml : null);
         ClearDressUp();
+        ClearHistory();
         return fixes;
     }
 
@@ -851,9 +854,11 @@ public sealed partial class EditorSession : IAsyncDisposable
     /// <summary>Changes the character, then applies the game's rules.</summary>
     public IReadOnlyList<RuleFix> Edit(Action<CharacterFile> change)
     {
+        var before = BeginEdit();
         change(RequireFile());
         _beforeSwitch = null;
         ApplyRules();
+        EndEdit(before);
         return LastFixes;
     }
 
@@ -861,9 +866,11 @@ public sealed partial class EditorSession : IAsyncDisposable
     public IReadOnlyList<RuleFix> EditLook(Func<CharacterLook, CharacterLook> change)
     {
         var file = RequireFile();
+        var before = BeginEdit();
         file.WriteLook(change(Look!), RequireContent().Characters);
         _beforeSwitch = null;
         ApplyRules();
+        EndEdit(before);
         return LastFixes;
     }
 
