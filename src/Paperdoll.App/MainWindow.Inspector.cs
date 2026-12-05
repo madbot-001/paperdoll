@@ -1016,7 +1016,7 @@ public partial class MainWindow
                 _liveColor?.Invoke(picked, changed);
             else
                 changed(picked);
-        }, DescribeColor, key);
+        }, DescribeColor, key, characterColors: CharacterColors);
         var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3 };
         panel.Children.Add(swatch);
         panel.Children.Add(text);
@@ -1037,7 +1037,7 @@ public partial class MainWindow
             Apply(edit(picked), keepInspector: true);
             if (!live && _session?.Look is { } look && read(look).ToHex() != block!.Color.ToHex())
                 block.SetColor(read(look));
-        }, DescribeColor, key, Typing);
+        }, DescribeColor, key, Typing, CharacterColors);
         return block;
     }
 

@@ -22,6 +22,9 @@ public enum ColorMode
     Rgb,
 }
 
+/// <summary>A colour the character has, with what it colours, for the strip under the sliders.</summary>
+public sealed record CharacterColor(string Label, Rgba Color);
+
 /// <summary>One slider row: its letter, the slider, the − button, the number and the + button.</summary>
 public sealed record ColorSliderRow(TextBlock Label, Slider Slider, Button Minus, TextBox Number, Button Plus);
 
@@ -76,6 +79,12 @@ public sealed class ColorSliders : StackPanel
     private Slider? _trackDrag;
     // Each box's commit, for CommitTyping.
     private readonly List<Action> _commits = [];
+    // The colours of the character, for the strip under the sliders; null where there is no character.
+    private readonly Func<IReadOnlyList<CharacterColor>>? _characterColors;
+    private readonly Panel _characterRow;
+    private readonly WrapPanel _characterChips = new();
+    private readonly Panel _recentRow;
+    private readonly WrapPanel _recentChips = new();
 
     /// <summary>The field the positions are kept for ("eyes"), or null to keep them only here.</summary>
     public string? Key { get; }
@@ -90,13 +99,22 @@ public sealed class ColorSliders : StackPanel
 
     public TextBox HexBox { get; }
 
+    /// <summary>
+    /// Whether a colour committed here (a slider let go, − or +, a number or a hex) is added to Recent.
+    /// The pop-up turns it off and adds the colour it was closed on instead.
+    /// </summary>
+    public bool RemembersCommits { get; init; } = true;
+
     /// <param name="describe">Names a colour, or gives null where the fork has no names.</param>
     /// <param name="typing">
     /// Told the commit of a box when it gets focus (<c>true</c>) and when it loses it, so the
     /// window can commit what is being typed before saving.
     /// </param>
-    public ColorSliders(Rgba color, Action<Rgba, bool> changed, Func<Rgba, string?> describe, string? key = null, Action<Action, bool>? typing = null)
+    /// <param name="characterColors">The colours the character has now (skin, eyes, markings), or null for none.</param>
+    public ColorSliders(Rgba color, Action<Rgba, bool> changed, Func<Rgba, string?> describe, string? key = null, Action<Action, bool>? typing = null,
+        Func<IReadOnlyList<CharacterColor>>? characterColors = null)
     {
+        _characterColors = characterColors;
         _color = color;
         _changed = changed;
         _describe = describe;
@@ -184,7 +202,73 @@ public sealed class ColorSliders : StackPanel
         Place(grid, 3, 0, hexRow);
         Children.Add(grid);
 
+        // Colours to take from: the character's own, and the last ones committed anywhere.
+        _characterRow = PaletteRow("Character", _characterChips);
+        _recentRow = PaletteRow("Recent", _recentChips);
+        Children.Add(_characterRow);
+        Children.Add(_recentRow);
+        ShowPalette();
+
         ShowMode();
+    }
+
+    /// <summary>Fills the Character and Recent strips again, as when the pop-up opens.</summary>
+    public void RefreshPalette() => ShowPalette();
+
+    private static Grid PaletteRow(string label, WrapPanel chips)
+    {
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("64,*"), Margin = new Thickness(0, 2, 0, 0) };
+        row.Children.Add(new TextBlock { Text = label, Classes = { "muted" }, FontSize = 11, VerticalAlignment = VerticalAlignment.Center });
+        Grid.SetColumn(chips, 1);
+        row.Children.Add(chips);
+        return row;
+    }
+
+    private void ShowPalette()
+    {
+        var own = _characterColors?.Invoke() ?? [];
+        Fill(_characterChips, own.Select(c => (c.Color, $"{c.Label} {c.Color.ToHex()[..7]}")));
+        _characterRow.IsVisible = own.Count > 0;
+        Fill(_recentChips, ColorPicker.RecentColors.Select(c => (c, c.ToHex()[..7])));
+        _recentRow.IsVisible = ColorPicker.RecentColors.Count > 0;
+
+        void Fill(WrapPanel panel, IEnumerable<(Rgba Color, string Tip)> chips)
+        {
+            panel.Children.Clear();
+            foreach (var (chipColor, tip) in chips)
+            {
+                var chip = new Button
+                {
+                    Width = 16,
+                    Height = 16,
+                    MinHeight = 0,
+                    Padding = new Thickness(0),
+                    Margin = new Thickness(1),
+                    Background = ColorPicker.Brush(chipColor.WithAlpha(1)),
+                    CornerRadius = new CornerRadius(0),
+                };
+                ToolTip.SetTip(chip, tip);
+                var taken = chipColor;
+                chip.Click += (_, _) =>
+                {
+                    // Takes the colour as the hex box does, keeping the colour's own alpha.
+                    SetColor(taken with { A = _color.A });
+                    Report(_color, live: false);
+                };
+                panel.Children.Add(chip);
+            }
+        }
+    }
+
+    // Tells the owner of a colour, and remembers it when it is committed.
+    private void Report(Rgba color, bool live)
+    {
+        if (!live && RemembersCommits)
+            ColorPicker.Remember(color);
+        _changed(color, live);
+        // The character has the new colour now, and Recent may.
+        if (!live)
+            ShowPalette();
     }
 
     /// <summary>
@@ -272,7 +356,7 @@ public sealed class ColorSliders : StackPanel
         if (Key != null)
             KeptByField[(Key, _shown)] = kept;
         Show();
-        _changed(_color, live);
+        Report(_color, live);
     }
 
     // A press starts a drag. On the track away from the thumb it moves the thumb there, as the
@@ -306,7 +390,7 @@ public sealed class ColorSliders : StackPanel
         if (!_movedInDrag)
             return;
         _movedInDrag = false;
-        _changed(_color, false);
+        Report(_color, live: false);
     }
 
     private void Step(int index, int by)
@@ -347,7 +431,7 @@ public sealed class ColorSliders : StackPanel
         _color = parsed with { A = _color.A };
         Resolve();
         Show();
-        _changed(_color, false);
+        Report(_color, live: false);
     }
 
     private void Show()
