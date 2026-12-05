@@ -662,7 +662,7 @@ public class DemoRoomSettingsTests
             await OnWindow(TestRooms.Fork, (window, _) =>
             {
                 LoadSettings(window);
-                Assert.Equal("Blank", ((ComboBoxItem)Floor(window).SelectedItem!).Content);
+                Assert.Equal("Flat colour", ((ComboBoxItem)Floor(window).SelectedItem!).Content);
                 Assert.False(window.FindControl<CheckBox>("LightingBox")!.IsEnabled);
                 Assert.False(window.FindControl<ComboBox>("RoomBox")!.IsEnabled);
                 return Task.CompletedTask;
@@ -672,7 +672,7 @@ public class DemoRoomSettingsTests
             await OnWindow(TestRooms.Fork, (window, _) =>
             {
                 LoadSettings(window);
-                Assert.Equal("Plain", ((ComboBoxItem)Floor(window).SelectedItem!).Content);
+                Assert.Equal("Station floor", ((ComboBoxItem)Floor(window).SelectedItem!).Content);
                 return Task.CompletedTask;
             });
 
@@ -684,7 +684,7 @@ public class DemoRoomSettingsTests
                 LoadSettings(window);
                 Assert.Equal(DemoRoomTests.PlainItem, Floor(window).SelectedIndex);
                 Assert.True(window.FindControl<CheckBox>("LightingBox")! is { IsEnabled: false, IsChecked: true });
-                Assert.Equal("Plain", ((ComboBoxItem)Floor(window).SelectedItem!).Content);
+                Assert.Equal("Station floor", ((ComboBoxItem)Floor(window).SelectedItem!).Content);
                 return Task.CompletedTask;
             });
             // The demo room written as 2 before that floor went is still the demo room.

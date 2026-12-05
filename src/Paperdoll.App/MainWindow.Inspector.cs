@@ -293,7 +293,7 @@ public partial class MainWindow
 
         AddCategory("File");
         AddRow("Fork label", Mono(file.ForkId ?? ""));
-        AddRow("Format", Text("Version 2, new appearance model"));
+        AddRow("Format", Text(file.IsOldModel ? "Version 1, old appearance model" : "Version 2, new appearance model"));
     }
 
     private void InspectJobs()
@@ -470,7 +470,7 @@ public partial class MainWindow
 
         AddCategory("Marking");
         if (MarkingPicture(organ.Category, layer, entry.Id, 64) is { } picture)
-            AddRow("Picture", new Image { Source = picture, Width = 64, Height = 64, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(4, 2) });
+            AddRow("Picture", Crisp(new Image { Source = picture, Width = 64, Height = 64, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(4, 2) }));
         AddRow("Name", Text(session.MarkingName(entry.Id)));
         AddRow("Id", Mono(entry.Id));
         AddRow("Layer", Mono(marking.Layer));
@@ -657,7 +657,7 @@ public partial class MainWindow
             Width = 32,
             Height = 32,
             Child = LoadoutPicture(loadoutId) is { } picture
-                ? new Image { Source = picture, Stretch = Stretch.Uniform }
+                ? Crisp(new Image { Source = picture, Stretch = Stretch.Uniform })
                 : null,
         });
         content.Children.Add(new TextBlock { Text = label ?? session.LoadoutName(loadoutId), VerticalAlignment = VerticalAlignment.Center });
@@ -908,7 +908,7 @@ public partial class MainWindow
                 colors.Children.Add(glow);
         }
 
-        var picture = new Border { Width = 32, Height = 32, Margin = new Thickness(0, 0, 4, 0), Child = MarkingPicture(organ, layer, entry.Id, 32) is { } image ? new Image { Source = image } : null };
+        var picture = new Border { Width = 32, Height = 32, Margin = new Thickness(0, 0, 4, 0), Child = MarkingPicture(organ, layer, entry.Id, 32) is { } image ? Crisp(new Image { Source = image }) : null };
         DockPanel.SetDock(picture, Dock.Left);
         row.Children.Add(picture);
 

@@ -44,6 +44,13 @@ public partial class MainWindow
         };
     }
 
+    // Pixel art scaled up stays square-edged, as in the preview.
+    private static Image Crisp(Image image)
+    {
+        Avalonia.Media.RenderOptions.SetBitmapInterpolationMode(image, Avalonia.Media.Imaging.BitmapInterpolationMode.None);
+        return image;
+    }
+
     private Avalonia.Media.Imaging.Bitmap? MarkingPreview(MarkingRow row)
     {
         try

@@ -57,6 +57,7 @@ public static class ColorPicker
         {
             changedWhileOpen = false;
             recent.Children.Clear();
+            recentRow.IsVisible = Recent.Count > 0;
             foreach (var r in Recent)
             {
                 var chip = new Button { Width = 16, Height = 16, MinHeight = 0, Padding = new Thickness(0), Margin = new Thickness(1), Background = Brush(r), CornerRadius = new CornerRadius(0) };

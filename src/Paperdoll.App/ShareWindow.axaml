@@ -21,7 +21,7 @@
       <ComboBox Name="SizeBox" HorizontalAlignment="Stretch" SelectionChanged="OnSizeChanged" />
       <TextBlock Classes="hint" Text="Background" Margin="0,8,0,0" />
       <RadioButton Name="FloorButton" GroupName="background" Content="Station floor" IsCheckedChanged="OnOptionChanged" />
-      <RadioButton Name="PlainButton" GroupName="background" Content="Plain" IsCheckedChanged="OnOptionChanged" />
+      <RadioButton Name="PlainButton" GroupName="background" Content="Flat colour" IsCheckedChanged="OnOptionChanged" />
       <RadioButton Name="TransparentButton" GroupName="background" Content="Transparent" IsCheckedChanged="OnOptionChanged" />
       <RadioButton Name="RoomButton" GroupName="background" Content="Demo room" IsCheckedChanged="OnOptionChanged" IsVisible="False"
                    ToolTip.Tip="The demo room, as the preview shows it" />
