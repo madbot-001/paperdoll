@@ -37,6 +37,9 @@ public sealed record AppSettings
     /// <summary>How the last picture to share was laid out.</summary>
     public Preview.ShareOptions? Share { get; init; }
 
+    /// <summary>How the last group picture was laid out.</summary>
+    public Preview.GroupOptions? GroupPicture { get; init; }
+
     /// <summary>Whether the colour sliders show HSV or RGB; one choice for every colour.</summary>
     public Controls.ColorMode ColorMode { get; init; }
 

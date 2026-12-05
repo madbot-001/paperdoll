@@ -268,6 +268,30 @@ public class GroupPictureTests
     }
 
     [Fact]
+    public Task The_file_menu_opens_the_window_on_the_open_character() => TabTests.OnWindow(TestRooms.Fork, (window, editor) =>
+    {
+        editor.Edit(f => f.Name = "Open Person");
+        var item = window.FindControl<Menu>("MainMenu")!.Items.OfType<MenuItem>().First()
+            .Items.OfType<MenuItem>().Single(i => i.Header as string == "_Group Picture...");
+        Assert.Equal(Avalonia.Input.KeyGesture.Parse("Ctrl+Shift+P"), item.HotKey);
+
+        typeof(MainWindow).GetMethod("OnGroupPicture", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+            .Invoke(window, [null, new Avalonia.Interactivity.RoutedEventArgs()]);
+        Dispatcher.UIThread.RunJobs();
+        var group = window.OwnedWindows.OfType<GroupPictureWindow>().Single();
+        try
+        {
+            Assert.Equal("Open Person", Assert.Single(group.Cast).Name);
+            Assert.NotNull(group.Picture);
+        }
+        finally
+        {
+            group.Close();
+        }
+        return Task.CompletedTask;
+    });
+
+    [Fact]
     public async Task Editing_a_cast_member_changes_only_the_copy()
     {
         var ct = TestContext.Current.CancellationToken;
