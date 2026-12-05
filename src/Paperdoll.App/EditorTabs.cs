@@ -34,7 +34,7 @@ public static class EditorTabs
         // Dress-up on: the Wardrobe takes the place of the character's tabs. The credits stay in
         // reach, as they list the sprites of what is tried on.
         if (session.DressUpShown && session.DressedJob() != null)
-            return [EditorTab.Wardrobe, .. Enum.GetValues<EditorTab>().Where(IsUtility)];
+            return [EditorTab.Wardrobe, .. Enum.GetValues<EditorTab>().Where(tab => IsUtility(tab) && (technical || tab != EditorTab.Source))];
         return Enum.GetValues<EditorTab>().Where(tab => (technical || tab != EditorTab.Source) && Shows(session, fork, content, tab)).ToList();
     }
 

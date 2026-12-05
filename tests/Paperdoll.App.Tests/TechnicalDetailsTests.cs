@@ -146,6 +146,19 @@ public class TechnicalDetailsTests
     });
 
     [Fact]
+    public Task The_Wardrobe_strip_leaves_Source_out_too_until_technical_details_are_on() => OnWindow(TestForks.W, (window, editor) =>
+    {
+        editor.DressUpShown = true;
+        window.ShowTechnicalDetails = true;
+        window.ShowTechnicalDetails = false;
+
+        Assert.Equal([Wardrobe, Credits, Messages], window.TabsShown);
+        window.ShowTechnicalDetails = true;
+        Assert.Equal([Wardrobe, Credits, Messages, Source], window.TabsShown);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
     public Task View_Source_opens_the_Source_tab_and_turns_technical_details_on() => OnWindow(TestForks.A, (window, _) =>
     {
         var source = Find<MenuItem>(window, "ViewMenu").Items.OfType<MenuItem>().Single(i => ((string)i.Header!).Replace("_", "") == "Source");

@@ -87,7 +87,8 @@ public class WardrobeTabTests
             window.ShowTab(Loadout);
 
             PressWardrobe(window);
-            Assert.Equal([Wardrobe, Credits, Messages, Source], window.TabsShown);
+            // Source is a tab only with technical details on.
+            Assert.Equal([Wardrobe, Credits, Messages], window.TabsShown);
             Assert.Equal(Wardrobe, window.ShownTab);
             Assert.True(EditorTabs.HasSideList(Wardrobe));
 
@@ -502,6 +503,31 @@ public class WardrobeTabTests
         Assert.False(NoteShown(window, "The pictures of the paper hat"));
         Assert.False(NoteShown(window, "Downloading"));
         Assert.Equal("Stopped downloading the pictures of the paper hat.", Find<TextBlock>(window, "StatusText").Text);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task Trying_clothes_on_and_Reset_all_add_no_undo_step_as_dress_up_is_not_the_character() => OnWindow(TestForks.W, (window, editor) =>
+    {
+        // One real edit first, so that there is a step to tell apart from none.
+        TabTests.Apply(window, s => s.Edit(f => f.Name = "Quiet Person"));
+        var file = editor.File!.ToYaml();
+        Assert.True(editor.CanUndo);
+
+        OpenSlot(window, "Neck");
+        Pick(window, "long scarf");
+        Assert.True(editor.HasDressUp);
+        Assert.Equal(file, editor.File.ToYaml());
+
+        InPage<Button>(window).Single(b => (string?)b.Content == "Reset all (1)").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(editor.HasDressUp);
+
+        // The only step is still the name: the undo button, the file and the title are as the name left them.
+        Assert.Equal(file, editor.File.ToYaml());
+        Assert.DoesNotContain("*", window.Title!.Replace(" * - Paperdoll", ""));
+        Assert.True(editor.Undo());
+        Assert.False(editor.CanUndo);
         return Task.CompletedTask;
     });
 }

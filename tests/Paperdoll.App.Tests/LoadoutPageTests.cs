@@ -53,4 +53,26 @@ public class LoadoutPageTests
         Assert.DoesNotContain(TabTests.InPage<TextBlock>(window), t => t.Text?.EndsWith(" is set to Never on the Jobs tab") == true);
         return Task.CompletedTask;
     });
+
+    [Fact]
+    public Task Set_High_is_one_undo_step() => TabTests.OnWindow(TestForks.W, (window, editor) =>
+    {
+        var job = editor.DressedJob()!;
+        editor.SetJobPriority(job, "Never");
+        editor.PreviewJob = job;
+        window.ShowTab(Appearance);
+        window.ShowTab(Loadout);
+        var never = editor.File!.ToYaml();
+
+        SetHigh(window)!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("High", editor.JobPriority(job));
+
+        Assert.True(editor.Undo());
+        Assert.Equal(never, editor.File.ToYaml());
+        Assert.Equal("Never", editor.JobPriority(job));
+        // The step before it is the one that set Never.
+        Assert.True(editor.CanUndo);
+        return Task.CompletedTask;
+    });
 }

@@ -708,4 +708,67 @@ public class MarkingsAndSpeciesGridTests
         Assert.Equal("Lizard", editor.Look!.Species);
         return Task.CompletedTask;
     });
+
+    // How many steps Undo takes back, which leaves the character as it was first.
+    private static int Steps(EditorSession editor)
+    {
+        var steps = 0;
+        while (editor.Undo())
+            steps++;
+        return steps;
+    }
+
+    [Fact]
+    public Task A_single_click_marking_swap_is_one_undo_step() => OnP((window, editor) =>
+    {
+        window.ShowPart("Head/Hair", "Markings");
+        var start = editor.File!.ToYaml();
+
+        ClickButton(Tile(window, "MarkingTiles", "Head/Hair/HairA"));
+        Assert.Equal(["HairA"], editor.Look!.Markings["Head"]["Hair"].Select(e => e.Id));
+        var hairA = editor.File.ToYaml();
+        window.ShowPart("Head/Hair", "Markings");
+        ClickButton(Tile(window, "MarkingTiles", "Head/Hair/HairB"));
+        Assert.Equal(["HairB"], editor.Look.Markings["Head"]["Hair"].Select(e => e.Id));
+
+        // The swap is one step: undoing it brings the first marking back, not an empty layer.
+        Assert.True(editor.Undo());
+        Assert.Equal(hairA, editor.File.ToYaml());
+        Assert.Equal(1, Steps(editor));
+        Assert.Equal(start, editor.File.ToYaml());
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task Dragging_the_inline_colour_sliders_on_a_marking_page_is_one_undo_step() => OnP((window, editor) =>
+    {
+        editor.AddMarking("Head", "Hair", "HairA");
+        window.ShowPart("Head/Hair/0", "Markings");
+        var sliders = InPage<ColorSliders>(window).First();
+        // Value: the colour is white, so a hue would not change it.
+        var slider = sliders.Rows[2].Slider;
+        var before = editor.File!.ToYaml();
+        var color = editor.Look!.Markings["Head"]["Hair"][0].Colors[0];
+
+        window.UpdateLayout();
+        slider.BringIntoView();
+        window.UpdateLayout();
+        var thumb = slider.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.Thumb>().Single();
+        var from = thumb.TranslatePoint(new Point(thumb.Bounds.Width / 2, thumb.Bounds.Height / 2), window)!.Value;
+        window.MouseDown(from, MouseButton.Left);
+        // Several ticks of one drag.
+        foreach (var along in new[] { 0.2, 0.4, 0.6, 0.8 })
+            window.MouseMove(slider.TranslatePoint(new Point(slider.Bounds.Width * along, slider.Bounds.Height / 2), window)!.Value, RawInputModifiers.LeftMouseButton);
+        var to = slider.TranslatePoint(new Point(slider.Bounds.Width * 0.9, slider.Bounds.Height / 2), window)!.Value;
+        window.MouseMove(to, RawInputModifiers.LeftMouseButton);
+        window.MouseUp(to, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.NotEqual(color, editor.Look.Markings["Head"]["Hair"][0].Colors[0]);
+        // One step takes the whole drag back; the only other step is the marking being added.
+        Assert.True(editor.Undo());
+        Assert.Equal(before, editor.File.ToYaml());
+        Assert.Equal(1, Steps(editor));
+        return Task.CompletedTask;
+    });
 }

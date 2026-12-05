@@ -104,4 +104,24 @@ public class JobsTableTests
         Assert.Equal(Jobs, window.ShownTab);
         return Task.CompletedTask;
     });
+
+    [Fact]
+    public Task A_priority_button_is_one_undo_step() => TabTests.OnWindow(TestForks.C, (window, editor) =>
+    {
+        var job = editor.Content!.Outfits.SelectableJobs().First().Id;
+        Show(window);
+        var start = editor.File!.ToYaml();
+        var row = Grid(window).ItemsSource!.Cast<JobRow>().First(r => r.Id == job);
+
+        Click(PriorityButtons(window, row)[0]);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("High", editor.JobPriority(job));
+
+        Assert.True(editor.Undo());
+        Assert.Equal(start, editor.File.ToYaml());
+        Assert.False(editor.CanUndo);
+        Assert.True(editor.Redo());
+        Assert.Equal("High", editor.JobPriority(job));
+        return Task.CompletedTask;
+    });
 }
