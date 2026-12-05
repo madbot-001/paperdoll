@@ -23,8 +23,11 @@ public static class EditorTabs
     public static bool HasSideList(EditorTab tab) =>
         tab is EditorTab.Traits or EditorTab.Markings or EditorTab.Loadout or EditorTab.Wardrobe or EditorTab.Records;
 
-    /// <summary>The tabs the session's fork has, in strip order. The session must have a fork loaded.</summary>
-    public static IReadOnlyList<EditorTab> Visible(EditorSession session)
+    /// <summary>
+    /// The tabs the session's fork has, in strip order; Source only with technical details on.
+    /// The session must have a fork loaded.
+    /// </summary>
+    public static IReadOnlyList<EditorTab> Visible(EditorSession session, bool technical)
     {
         var fork = session.Fork ?? throw new InvalidOperationException("No fork is loaded.");
         var content = session.Content ?? throw new InvalidOperationException("No fork is loaded.");
@@ -32,7 +35,7 @@ public static class EditorTabs
         // reach, as they list the sprites of what is tried on.
         if (session.DressUpShown && session.DressedJob() != null)
             return [EditorTab.Wardrobe, .. Enum.GetValues<EditorTab>().Where(IsUtility)];
-        return Enum.GetValues<EditorTab>().Where(tab => Shows(session, fork, content, tab)).ToList();
+        return Enum.GetValues<EditorTab>().Where(tab => (technical || tab != EditorTab.Source) && Shows(session, fork, content, tab)).ToList();
     }
 
     private static bool Shows(EditorSession session, ForkInfo fork, ForkContent content, EditorTab tab) => tab switch

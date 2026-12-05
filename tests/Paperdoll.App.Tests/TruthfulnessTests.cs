@@ -21,6 +21,7 @@ public class TruthfulnessTests
     [Fact]
     public Task The_Format_row_says_version_2_for_a_new_model_character() => TabTests.OnWindow(TestForks.A, (window, _) =>
     {
+        window.ShowTechnicalDetails = true;
         Assert.Contains("Version 2, new appearance model", Texts(window));
         Assert.DoesNotContain("Version 1, old appearance model", Texts(window));
         return Task.CompletedTask;
@@ -29,6 +30,8 @@ public class TruthfulnessTests
     [Fact]
     public Task The_Format_row_says_version_1_for_an_old_model_character() => TabTests.OnWindow(TestForks.D, (window, _) =>
     {
+        // The Format row is a technical detail.
+        window.ShowTechnicalDetails = true;
         Assert.Contains("Version 1, old appearance model", Texts(window));
         Assert.DoesNotContain("Version 2, new appearance model", Texts(window));
         return Task.CompletedTask;

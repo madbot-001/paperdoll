@@ -60,6 +60,9 @@ public sealed record AppSettings
 
     /// <summary>The character files last opened or saved, newest first, for File > Recent.</summary>
     public List<string> RecentFiles { get; init; } = [];
+
+    /// <summary>Whether ids, file paths, sprite paths and other details for modders are shown.</summary>
+    public bool ShowTechnicalDetails { get; init; }
 }
 
 public sealed record MatchedServer(string Name, string Commit);
@@ -159,6 +162,7 @@ public partial class MainWindow
             SetStatus($"Could not read settings, using the defaults: {e.Message}");
         }
         AutosaveItem.IsChecked = _settings.Autosave;
+        ShowTechnicalChoice();
         BuildRecentMenu();
         Controls.ColorSliders.Mode = _settings.ColorMode == Controls.ColorMode.Rgb ? Controls.ColorMode.Rgb : Controls.ColorMode.Hsv;
         BuildRandomParts();

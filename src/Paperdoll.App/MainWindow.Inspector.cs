@@ -294,9 +294,12 @@ public partial class MainWindow
         };
         AddRow("Spawn priority", spawn, "Where you arrive when joining mid-round.");
 
-        AddCategory("File");
-        AddRow("Fork label", Mono(file.ForkId ?? ""));
-        AddRow("Format", Text(file.IsOldModel ? "Version 1, old appearance model" : "Version 2, new appearance model"));
+        if (ShowTechnicalDetails)
+        {
+            AddCategory("File");
+            AddRow("Fork label", Mono(file.ForkId ?? ""));
+            AddRow("Format", Text(file.IsOldModel ? "Version 1, old appearance model" : "Version 2, new appearance model"));
+        }
     }
 
     private void InspectJobs()
@@ -407,14 +410,17 @@ public partial class MainWindow
 
         AddCategory("Organ");
         AddRow("Category", Mono(organ.Category));
-        AddRow("Entity", Mono(organ.EntityId));
-        if (organ.Layer != null)
-            AddRow("Drawn on", Mono(organ.Layer));
-        if (organ.Sprite is { } sprite)
-            AddRow("Sprite", Mono($"{sprite.Rsi}\n{sprite.State}"));
-        if (organ.SexStates.Count > 0)
-            AddRow("Per sex", Mono(string.Join("\n", organ.SexStates.Select(kv => $"{kv.Key}: {kv.Value}"))));
-        AddRow("Markings group", Mono(organ.MarkingGroup ?? ""));
+        if (ShowTechnicalDetails)
+        {
+            AddRow("Entity", Mono(organ.EntityId));
+            if (organ.Layer != null)
+                AddRow("Drawn on", Mono(organ.Layer));
+            if (organ.Sprite is { } sprite)
+                AddRow("Sprite", Mono($"{sprite.Rsi}\n{sprite.State}"));
+            if (organ.SexStates.Count > 0)
+                AddRow("Per sex", Mono(string.Join("\n", organ.SexStates.Select(kv => $"{kv.Key}: {kv.Value}"))));
+            AddRow("Markings group", Mono(organ.MarkingGroup ?? ""));
+        }
 
         var shared = session.SharesLimit(organ);
         if (shared && session.LayerLimit(organ, organ.MarkingLayers[0]) is { } total)
@@ -479,18 +485,22 @@ public partial class MainWindow
         AddMarkingColours(organ, layer, index, entry, marking);
 
         AddCategory("Details");
-        AddRow("Id", Mono(entry.Id));
+        if (ShowTechnicalDetails)
+            AddRow("Id", Mono(entry.Id));
         AddRow("Layer", Mono(marking.Layer));
 
-        AddCategory("Sprites");
-        foreach (var sprite in marking.Sprites)
+        if (ShowTechnicalDetails)
         {
-            var meta = session.Renderer!.Meta(sprite.Rsi);
-            AddRow(sprite.State ?? "", Mono(sprite.Rsi), meta?.License);
-        }
+            AddCategory("Sprites");
+            foreach (var sprite in marking.Sprites)
+            {
+                var meta = session.Renderer!.Meta(sprite.Rsi);
+                AddRow(sprite.State ?? "", Mono(sprite.Rsi), meta?.License);
+            }
 
-        AddCategory("Source");
-        AddRow("Defined in", Mono(session.SourceOf("marking", entry.Id) ?? "unknown"));
+            AddCategory("Source");
+            AddRow("Defined in", Mono(session.SourceOf("marking", entry.Id) ?? "unknown"));
+        }
 
         ShowMarkingActions(organ, layer, index);
     }
@@ -565,7 +575,8 @@ public partial class MainWindow
 
         AddCategory("Group");
         AddRow("Takes", Text(group.MinLimit == group.MaxLimit ? $"{group.MaxLimit}" : $"{group.MinLimit} to {group.MaxLimit}"));
-        AddRow("Id", Mono(groupId));
+        if (ShowTechnicalDetails)
+            AddRow("Id", Mono(groupId));
 
         AddCategory(group.MaxLimit == 1 ? group.MinLimit > 0 ? "Choose one (required)" : "Choose one or nothing" : $"Choose up to {group.MaxLimit}");
         if (group.MinLimit > 0)

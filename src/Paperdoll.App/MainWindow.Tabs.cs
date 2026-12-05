@@ -80,7 +80,7 @@ public partial class MainWindow
     /// <summary>Puts a button in the strip and an item in the View menu for each tab the fork has, when those changed.</summary>
     private void BuildStrip()
     {
-        var tabs = EditorTabs.Visible(_session!);
+        var tabs = EditorTabs.Visible(_session!, ShowTechnicalDetails);
         if (tabs.SequenceEqual(_tabsShown))
             return;
         _tabsShown = tabs;
@@ -108,6 +108,7 @@ public partial class MainWindow
             item.Click += (_, _) => ShowTab(tab);
             ViewMenu.Items.Add(item);
         }
+        AddTechnicalMenuItems(accessKeys);
     }
 
     /// <summary>Shows the side list, page and table the open tab uses, and gives the space of those it does not use to the others.</summary>

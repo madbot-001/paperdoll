@@ -46,8 +46,9 @@ public partial class ForksWindow : Window
     private readonly Action? _sourcesChanged;
 
     public ForksWindow(EditorSession session, Func<Window, Task>? showFiles = null, IReadOnlyList<string>? launcherFolders = null,
-        bool showAdult = false, Action<bool>? adultChanged = null, Func<Window, Task<string?>>? pickFolder = null, Action? sourcesChanged = null) : this()
+        bool showAdult = false, Action<bool>? adultChanged = null, Func<Window, Task<string?>>? pickFolder = null, Action? sourcesChanged = null, bool showTechnical = false) : this()
     {
+        TechnicalColumns.Apply(ForkGrid, showTechnical, "Model", "Repository");
         _session = session;
         _pickFolder = pickFolder ?? GameFolderChoice.PickAsync;
         _sourcesChanged = sourcesChanged;

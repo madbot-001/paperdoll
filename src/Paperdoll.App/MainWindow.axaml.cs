@@ -27,6 +27,7 @@ public partial class MainWindow : Window
         SetUpPreview();
         SetUpTables();
         SetUpFiles();
+        SetUpTechnicalDetails();
         SetUpExplorerDrag();
         ArrangeForTab();
         _settle.Tick += (_, _) =>
@@ -451,7 +452,7 @@ public partial class MainWindow : Window
         {
             _settings = _settings with { ShowAdultForks = show };
             SaveSettings();
-        }, PickFolder, SaveSources).ShowDialog<ForkChoice?>(this);
+        }, PickFolder, SaveSources, ShowTechnicalDetails).ShowDialog<ForkChoice?>(this);
         try
         {
             await RefreshForkBoxAsync();

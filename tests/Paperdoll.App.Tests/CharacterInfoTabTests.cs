@@ -23,7 +23,7 @@ public class CharacterInfoTabTests
     [Fact]
     public Task The_info_tabs_come_before_records_and_replace_Description() => OnWindow(TestForks.D, (window, _) =>
     {
-        Assert.Equal([Appearance, Jobs, Markings, IcInfo, OocInfo, Credits, Messages, Source], window.TabsShown);
+        Assert.Equal([Appearance, Jobs, Markings, IcInfo, OocInfo, Credits, Messages], window.TabsShown);
         Assert.Equal(["IC Info", "OOC Info"], window.TabsShown.Where(t => t is IcInfo or OocInfo).Select(EditorTabs.Title));
         return Task.CompletedTask;
     });

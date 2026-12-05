@@ -56,6 +56,8 @@ public class ScreenshotTests
             // PAPERDOLL_SCREENSHOT_SIZE sets the window's size ("900x600").
             var size = (Environment.GetEnvironmentVariable("PAPERDOLL_SCREENSHOT_SIZE") ?? "1100x720").Split('x');
             var window = new MainWindow(editor) { Width = int.Parse(size[0]), Height = int.Parse(size[1]) };
+            // PAPERDOLL_SCREENSHOT_TECH=1 turns on View > Technical details.
+            window.ShowTechnicalDetails = Environment.GetEnvironmentVariable("PAPERDOLL_SCREENSHOT_TECH") == "1";
             window.Show();
             Dispatcher.UIThread.RunJobs();
             // PAPERDOLL_SCREENSHOT_PART selects a part ("Head/Hair/0"); PAPERDOLL_SCREENSHOT_TAB opens a tab by name ("Markings").

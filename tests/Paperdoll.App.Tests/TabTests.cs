@@ -23,7 +23,9 @@ public class TabTests
         await editor.LoadForkAsync(TestForks.A, update: false, ct: ct);
         editor.NewCharacter("Human");
 
-        Assert.Equal([Appearance, Jobs, Markings, Description, Credits, Messages, Source], EditorTabs.Visible(editor));
+        Assert.Equal([Appearance, Jobs, Markings, Description, Credits, Messages, Source], EditorTabs.Visible(editor, technical: true));
+        // Without technical details the Source tab is left out.
+        Assert.Equal([Appearance, Jobs, Markings, Description, Credits, Messages], EditorTabs.Visible(editor, technical: false));
     }
 
     [Fact]
@@ -36,7 +38,7 @@ public class TabTests
 
         // Cybernetics and the character info tabs are Starlight's, which has no Description tab;
         // the Wardrobe shows only while dress-up is on.
-        Assert.Equal(Enum.GetValues<EditorTab>().Except([Cybernetics, IcInfo, OocInfo, Wardrobe]), EditorTabs.Visible(editor));
+        Assert.Equal(Enum.GetValues<EditorTab>().Except([Cybernetics, IcInfo, OocInfo, Wardrobe]), EditorTabs.Visible(editor, technical: true));
     }
 
     [Fact]
@@ -118,7 +120,7 @@ public class TabTests
         }, ct);
     }
 
-    private static T Find<T>(MainWindow window, string name) where T : Control => window.FindControl<T>(name)!;
+    internal static T Find<T>(MainWindow window, string name) where T : Control => window.FindControl<T>(name)!;
 
     // The tab the strip marks as open.
     private static object? Checked(MainWindow window) =>
@@ -128,7 +130,7 @@ public class TabTests
     public Task The_window_opens_on_Appearance_with_the_forks_tabs() => OnWindow(TestForks.C, (window, editor) =>
     {
         Assert.Equal(Appearance, window.ShownTab);
-        Assert.Equal(EditorTabs.Visible(editor), window.TabsShown);
+        Assert.Equal(EditorTabs.Visible(editor, window.ShowTechnicalDetails), window.TabsShown);
         Assert.Equal(window.TabsShown.Cast<object>(), Find<TabStripPanel>(window, "TabStrip").Children.Select(c => c.Tag));
         Assert.Equal(Appearance, Checked(window));
         return Task.CompletedTask;
@@ -212,7 +214,8 @@ public class TabTests
         Assert.True(Find<ScrollViewer>(window, "PageHost").Bounds.Height >= 200);
 
         var buttons = Find<TabStripPanel>(window, "TabStrip").Children.OfType<RadioButton>().ToList();
-        Assert.Equal(Enum.GetValues<EditorTab>().Except([Cybernetics, IcInfo, OocInfo, Wardrobe]).Count(), buttons.Count);
+        // Source is reached from View > Source, not the strip.
+        Assert.Equal(Enum.GetValues<EditorTab>().Except([Cybernetics, IcInfo, OocInfo, Wardrobe, Source]).Count(), buttons.Count);
         foreach (var button in buttons)
         {
             var at = button.TranslatePoint(default, window)!.Value;
@@ -584,7 +587,8 @@ public class TabTests
     {
         var headers = Find<MenuItem>(window, "ViewMenu").Items.OfType<MenuItem>().Select(i => (string)i.Header!).ToList();
 
-        Assert.Equal(window.TabsShown.Select(EditorTabs.Title), headers.Select(h => h.Replace("_", "")));
+        // The tabs, then Source (a tab only with technical details) and the Technical details switch.
+        Assert.Equal(window.TabsShown.Select(EditorTabs.Title).Concat(["Source", "Technical details"]), headers.Select(h => h.Replace("_", "")));
         Assert.All(headers, h => Assert.Equal(1, h.Count(c => c == '_')));
         var keys = headers.Select(h => char.ToUpperInvariant(h[h.IndexOf('_') + 1])).ToList();
         Assert.Equal(keys.Count, keys.Distinct().Count());
