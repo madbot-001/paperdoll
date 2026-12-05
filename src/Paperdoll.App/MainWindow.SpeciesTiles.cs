@@ -77,8 +77,17 @@ public partial class MainWindow
             : "The character is shown as its own species again.");
     }
 
-    private void OnSpeciesView(object? sender, Avalonia.Interactivity.RoutedEventArgs e) =>
-        SetSpeciesView(grid: (sender as Button)?.Tag as string != "List");
+    // The choice is kept for the next start.
+    private void OnSpeciesView(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        var grid = (sender as Button)?.Tag as string != "List";
+        SetSpeciesView(grid);
+        if (_settings.SpeciesAsList == grid)
+        {
+            _settings = _settings with { SpeciesAsList = !grid };
+            SaveSettings();
+        }
+    }
 
     private void SetSpeciesView(bool grid)
     {

@@ -52,8 +52,17 @@ public partial class MainWindow
         SetMarkingsView(grid: true);
     }
 
-    private void OnMarkingsView(object? sender, Avalonia.Interactivity.RoutedEventArgs e) =>
-        SetMarkingsView(grid: (sender as Button)?.Tag as string != "List");
+    // The choice is kept for the next start.
+    private void OnMarkingsView(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        var grid = (sender as Button)?.Tag as string != "List";
+        SetMarkingsView(grid);
+        if (_settings.MarkingsAsList == grid)
+        {
+            _settings = _settings with { MarkingsAsList = !grid };
+            SaveSettings();
+        }
+    }
 
     private void SetMarkingsView(bool grid)
     {

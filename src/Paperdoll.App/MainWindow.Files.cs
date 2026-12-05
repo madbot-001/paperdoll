@@ -63,6 +63,12 @@ public sealed record AppSettings
 
     /// <summary>Whether ids, file paths, sprite paths and other details for modders are shown.</summary>
     public bool ShowTechnicalDetails { get; init; }
+
+    /// <summary>Whether the Markings tab lists markings as a table rather than as pictures.</summary>
+    public bool MarkingsAsList { get; init; }
+
+    /// <summary>Whether choosing a species lists them as a table rather than as pictures.</summary>
+    public bool SpeciesAsList { get; init; }
 }
 
 public sealed record MatchedServer(string Name, string Commit);
@@ -163,6 +169,8 @@ public partial class MainWindow
         }
         AutosaveItem.IsChecked = _settings.Autosave;
         ShowTechnicalChoice();
+        SetMarkingsView(grid: !_settings.MarkingsAsList);
+        SetSpeciesView(grid: !_settings.SpeciesAsList);
         BuildRecentMenu();
         Controls.ColorSliders.Mode = _settings.ColorMode == Controls.ColorMode.Rgb ? Controls.ColorMode.Rgb : Controls.ColorMode.Hsv;
         BuildRandomParts();
