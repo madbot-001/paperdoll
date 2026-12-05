@@ -32,7 +32,13 @@ public sealed record RoomPicture(SKImage Below, SKImage Above, int StandLeft, in
     /// of a room's pixel; what a <see cref="CharacterBitmap"/>'s unshaded layers drew keeps its colour.
     /// Without a light it is only copied. The caller disposes it.
     /// </summary>
-    public SKBitmap LightCharacter(SKBitmap sprite, float scaleX, float scaleY)
+    public SKBitmap LightCharacter(SKBitmap sprite, float scaleX, float scaleY) => LightAt(Light, sprite, scaleX, scaleY, StandCentre);
+
+    /// <summary>
+    /// As <see cref="LightCharacter(SKBitmap, float, float)"/>, for a character centred on
+    /// <paramref name="centre"/> (in tiles) and lit by <paramref name="light"/>, if any.
+    /// </summary>
+    public static SKBitmap LightAt(LightField? light, SKBitmap sprite, float scaleX, float scaleY, Vector2 centre)
     {
         var lit = new SKBitmap(sprite.Width, sprite.Height, SKColorType.Rgba8888, SKAlphaType.Premul);
         using (var canvas = new SKCanvas(lit))
@@ -40,16 +46,29 @@ public sealed record RoomPicture(SKImage Below, SKImage Above, int StandLeft, in
             canvas.Clear(SKColors.Transparent);
             canvas.DrawBitmap(sprite, 0, 0);
         }
-        if (Light != null)
+        if (light != null)
         {
             var width = scaleX / SpriteMath.PixelsPerTile;
             var height = scaleY / SpriteMath.PixelsPerTile;
-            Light.LightPicture(lit, StandCentre.X - sprite.Width * width / 2, StandCentre.Y + sprite.Height * height / 2, width, height,
+            light.LightPicture(lit, centre.X - sprite.Width * width / 2, centre.Y + sprite.Height * height / 2, width, height,
                 (sprite as CharacterBitmap)?.Unshaded);
         }
         return lit;
     }
 }
+
+/// <summary>
+/// A character to stand in a room: its picture (a <see cref="CharacterBitmap"/> keeps its unshaded
+/// layers' colour when lit), drawn <paramref name="ScaleX"/> by <paramref name="ScaleY"/> of a room's
+/// pixel each, centred on <paramref name="Place"/>, the middle of its square, in tiles.
+/// </summary>
+public sealed record PlacedCharacter(SKBitmap Sprite, float ScaleX, float ScaleY, Vector2 Place);
+
+/// <summary>
+/// A room drawn with several characters in it, <paramref name="Zoom"/> pixels to a room's pixel;
+/// its top-left corner is the north-west corner of <paramref name="Extent"/>, in tiles.
+/// </summary>
+public sealed record GroupRoomPicture(SKBitmap Picture, Box Extent, int Zoom);
 
 /// <summary>
 /// A room ready to draw, with every picture read: its tiles, the edges they throw, its decals and
@@ -340,16 +359,98 @@ public sealed class RoomScene
         };
     }
 
+    /// <summary>
+    /// What a character on its square covers, in tiles: its picture, centred on the square's middle.
+    /// </summary>
+    public static Box Bounds(PlacedCharacter character)
+    {
+        var width = character.Sprite.Width * character.ScaleX / SpriteMath.PixelsPerTile;
+        var height = character.Sprite.Height * character.ScaleY / SpriteMath.PixelsPerTile;
+        return new Box(character.Place.X - width / 2, character.Place.Y - height / 2, character.Place.X + width / 2, character.Place.Y + height / 2);
+    }
+
+    /// <summary>
+    /// What <see cref="PaintGroup"/> draws with these characters, in tiles: <see cref="Extent"/>
+    /// and every character, rounded out to whole tiles.
+    /// </summary>
+    public Box GroupExtent(IEnumerable<PlacedCharacter> cast)
+    {
+        var box = Extent();
+        foreach (var character in cast)
+            box = box.Union(Bounds(character));
+        return new Box(MathF.Floor(box.MinX), MathF.Floor(box.MinY), MathF.Ceiling(box.MaxX), MathF.Ceiling(box.MaxY));
+    }
+
+    /// <summary>
+    /// Draws the room with several characters standing in it, <paramref name="zoom"/> pixels to a
+    /// room's pixel, in one picture: the tiles, edges and decals once, then the entities and the
+    /// characters together in the game's order. Each character is a mob at the Mobs depth, its
+    /// y-sort key its square's south edge, after every entity of the same depth and key (as
+    /// <see cref="OverCharacter"/> has it for one), so a counter a row south of one character
+    /// draws over it and under a character south of the counter. When <paramref name="lit"/>,
+    /// each character is lit where it stands, its unshaded layers keeping their colour.
+    /// </summary>
+    public GroupRoomPicture PaintGroup(SKColor plate, IReadOnlyList<PlacedCharacter> cast, bool lit = false, int zoom = 1)
+    {
+        var light = lit ? Light : null;
+        var extent = GroupExtent(cast);
+        var size = SpriteMath.PixelsPerTile * zoom;
+        var width = (int)((extent.MaxX - extent.MinX) * size);
+        var height = (int)((extent.MaxY - extent.MinY) * size);
+        var view = new Matrix3x2(size, 0, 0, -size, -extent.MinX * size, extent.MaxY * size);
+        var sampling = new SKSamplingOptions(SKFilterMode.Nearest);
+        using var paint = new SKPaint { IsAntialias = false };
+
+        var picture = new SKBitmap(Math.Max(1, width), Math.Max(1, height), SKColorType.Rgba8888, SKAlphaType.Premul);
+        using var canvas = new SKCanvas(picture);
+        canvas.Clear(SKColors.Transparent);
+        foreach (var tile in Tiles)
+        {
+            var x = (tile.X - extent.MinX) * size;
+            var y = (extent.MaxY - tile.Y - 1) * size;
+            if (!tile.Picture.Draw(canvas, tile.Tile, x, y, size, sampling, paint))
+            {
+                paint.Color = plate;
+                canvas.DrawRect(x, y, size, size, paint);
+            }
+        }
+        foreach (var item in Edges.Concat(Decals))
+            PaintItem(canvas, view, item, sampling);
+        canvas.Flush();
+        light?.LightPicture(picture, extent.MinX, extent.MaxY, 1 / size, 1 / size);
+
+        // The characters among the entities, each after the entities of its depth and key, in cast order among themselves.
+        var order = Entities.Select((e, i) => (Depth: e.DrawDepth, Sort: e.SortY, Index: e.Index, Entity: (EntityVisual?)e, Character: -1))
+            .Concat(cast.Select((c, i) => (Depth: DrawDepths.Mobs, Sort: -(c.Place.Y - 0.5f), Index: int.MaxValue - cast.Count + i, Entity: (EntityVisual?)null, Character: i)))
+            .ToList();
+        order.Sort((a, b) => EntityVisual.Order(a.Depth, a.Sort, a.Index, b.Depth, b.Sort, b.Index));
+        foreach (var (_, _, _, entity, index) in order)
+        {
+            if (entity != null)
+            {
+                foreach (var item in entity.Items)
+                    PaintItem(canvas, view, item, sampling, light, extent, size);
+                continue;
+            }
+            var character = cast[index];
+            using var shown = RoomPicture.LightAt(light, character.Sprite, character.ScaleX, character.ScaleY, character.Place);
+            var bounds = Bounds(character);
+            using var image = SKImage.FromBitmap(shown);
+            canvas.DrawImage(image, SKRect.Create((bounds.MinX - extent.MinX) * size, (extent.MaxY - bounds.MaxY) * size,
+                (bounds.MaxX - bounds.MinX) * size, (bounds.MaxY - bounds.MinY) * size), sampling, null);
+        }
+        return new GroupRoomPicture(picture, extent, zoom);
+    }
+
     // An entity's picture, lit when there is a light and it is shaded: drawn on its own over the
     // pixels it covers, lit there, then laid on the canvas, so that what is under it keeps its own light.
-    private void PaintItem(SKCanvas canvas, Matrix3x2 view, DrawItem item, SKSamplingOptions sampling, LightField? light, Box extent)
+    private void PaintItem(SKCanvas canvas, Matrix3x2 view, DrawItem item, SKSamplingOptions sampling, LightField? light, Box extent, float size = SpriteMath.PixelsPerTile)
     {
         if (light == null || item.Unshaded)
         {
             PaintItem(canvas, view, item, sampling);
             return;
         }
-        var size = SpriteMath.PixelsPerTile;
         var bounds = item.Bounds;
         var info = canvas.DeviceClipBounds;
         var left = (int)Math.Clamp(MathF.Floor((bounds.MinX - extent.MinX) * size), info.Left, info.Right);

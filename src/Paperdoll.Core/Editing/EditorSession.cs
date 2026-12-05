@@ -1079,12 +1079,18 @@ public sealed partial class EditorSession : IAsyncDisposable
     {
         if (!Fork!.Extras.HasFlag(ProfileExtras.ItemCustomization) || Outfit() is not { } outfit || DressedJob() is not { } job)
             return null;
+        return OutfitTints(RequireFile(), job, LoadoutFor(job), outfit);
+    }
+
+    // The tints of one character's file, dressed for a job in an outfit.
+    private Dictionary<string, Rgba> OutfitTints(CharacterFile file, string job, RoleLoadout roleLoadout, IReadOnlyDictionary<string, string> outfit)
+    {
         var outfits = RequireContent().Outfits;
         var role = OutfitCatalog.RoleFor(job);
         var tints = new Dictionary<string, Rgba>(StringComparer.Ordinal);
-        foreach (var (group, _) in LoadoutFor(job).Groups)
+        foreach (var (group, _) in roleLoadout.Groups)
         {
-            foreach (var entry in RequireFile().LoadoutEntries(role, group))
+            foreach (var entry in file.LoadoutEntries(role, group))
             {
                 if (entry.Color == null || !Rgba.TryParse(entry.Color, out var color) || !outfits.Loadouts.TryGetValue(entry.Prototype, out var loadout)
                     || OutfitCatalog.SpawnCount(loadout) != 1 || loadout.Equipment.Count != 1)

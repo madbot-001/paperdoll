@@ -1,0 +1,323 @@
+using System.Numerics;
+using Avalonia.Input;
+using Paperdoll.App.Preview;
+using Paperdoll.Core.Editing;
+using Paperdoll.Core.Rendering;
+using Paperdoll.Core.Rooms;
+using SkiaSharp;
+
+namespace Paperdoll.App;
+
+/// <summary>
+/// The demo room layout: the characters stand in one of the demo rooms, each where it was put,
+/// drawn among the room's things in the game's order and lit where it stands.
+/// </summary>
+public partial class GroupPictureWindow
+{
+    private static readonly SKColor Space = new(0x0B, 0x0D, 0x10);
+    private static readonly SKColor Amber = new(0xD9, 0xA4, 0x41);
+    // The Shown box's items, as GroupOptions.RoomTiles.
+    private static readonly int[] RoomViews = [0, ShareOptions.WholeRoom];
+
+    private RoomCatalog? _rooms;
+    private List<Room> _roomList = [];
+    // The room as read for the loaded fork, and the one asked for while it loads.
+    private RoomScene? _scene;
+    private Room? _sceneAsked;
+    private CancellationTokenSource? _roomCancel;
+    // The room as last drawn with the cast in it, and what it was drawn for, so words and names
+    // alone do not draw it again.
+    private (RoomScene Scene, bool Lit, int Zoom, Box Crop, List<PlacedCharacter> Cast, SKBitmap Area)? _roomArea;
+    // Where the room lies in the picture: the tiles shown, the zoom and the room's left edge.
+    private (Box Crop, int Zoom, int Left)? _roomView;
+    // A character being dragged: its place in the cast, where it was taken from it, and the view kept while it moves.
+    private (int Index, Vector2 Offset, Box Crop)? _drag;
+
+    /// <summary>Where the room lies in the picture: the tiles shown, the zoom, and the room's left edge in pixels; null in a lineup.</summary>
+    public (Box Crop, int Zoom, int Left)? RoomView => _roomView;
+
+    /// <summary>The demo room the characters stand in, once read; null in a lineup or while it loads.</summary>
+    public RoomScene? Scene => _options.Layout == GroupLayout.DemoRoom ? _scene : null;
+
+    private void SetUpRooms(RoomCatalog? rooms, GroupOptions options)
+    {
+        _rooms = rooms;
+        _roomList = rooms?.Rooms.Values.OrderBy(r => r.Name, StringComparer.CurrentCulture).ToList() ?? [];
+        RoomButton.IsVisible = _roomList.Count > 0;
+        RoomButton.IsChecked = options.Layout == GroupLayout.DemoRoom && _roomList.Count > 0;
+        LineupButton.IsChecked = RoomButton.IsChecked != true;
+        RoomBox.ItemsSource = _roomList.Select(r => r.Name).ToList();
+        var first = _cast.Count > 0 ? _cast[0].Member.Job : null;
+        var room = options.Room is { } id && rooms?.Rooms.GetValueOrDefault(id) is { } chosen ? chosen
+            : rooms != null && _session?.Content is { } content ? rooms.For(first, content.Prototypes) : null;
+        RoomBox.SelectedIndex = room == null ? (_roomList.Count > 0 ? 0 : -1) : _roomList.FindIndex(r => r.Id == room.Id);
+        RoomShownBox.ItemsSource = new[] { "Close round the characters", "Whole room" };
+        RoomShownBox.SelectedIndex = Math.Max(0, Array.IndexOf(RoomViews, options.RoomTiles));
+        LightingBox.IsChecked = options.Lit;
+        ShowLayout();
+    }
+
+    private Room? ChosenRoom() => RoomBox.SelectedIndex >= 0 && RoomBox.SelectedIndex < _roomList.Count ? _roomList[RoomBox.SelectedIndex] : null;
+
+    private void ShowLayout()
+    {
+        var room = RoomButton.IsChecked == true;
+        LineupPanel.IsVisible = !room;
+        BackgroundPanel.IsVisible = !room;
+        RoomPanel.IsVisible = room;
+    }
+
+    // The room's scene, asked for when it is not here yet.
+    private RoomScene? SceneFor(Room room)
+    {
+        if (_scene is { } scene && scene.Room.Id == room.Id && scene.Room.Text == room.Text && scene.Commit == _session?.Content?.Commit)
+            return scene;
+        if (_sceneAsked != room)
+            AskRoom(room);
+        return null;
+    }
+
+    private async void AskRoom(Room room)
+    {
+        _roomCancel?.Cancel();
+        var cancel = _roomCancel = new CancellationTokenSource();
+        _sceneAsked = room;
+        try
+        {
+            var scene = await _session!.RoomAsync(room, cancel.Token);
+            if (cancel.IsCancellationRequested)
+                return;
+            _scene = scene;
+            // Places in another room mean nothing here: everyone is placed again.
+            for (var i = 0; i < _cast.Count; i++)
+                _cast[i] = (_cast[i].Member with { Place = null }, _cast[i].Sprite);
+            PlaceNew();
+            Redraw();
+        }
+        catch (Exception ex) when (!cancel.IsCancellationRequested)
+        {
+            _sceneAsked = null;
+            StatusText.Text = $"Could not draw the {room.Name} demo room: {ex.Message}";
+        }
+        catch (OperationCanceledException)
+        {
+            // Another room was asked for.
+        }
+    }
+
+    /// <summary>
+    /// Gives each character not yet placed a square of its own: open floor nearest where a
+    /// character stands in the room, spiralling outward, then any square of the room.
+    /// </summary>
+    private void PlaceNew()
+    {
+        if (_scene is not { } scene)
+            return;
+        var (standX, standY) = scene.Room.Stand;
+        var blocked = scene.Entities.Where(e => e.Anchored).Select(e => e.Tile).ToHashSet();
+        var squares = scene.Room.Tiles.Keys
+            .OrderBy(t => blocked.Contains(t) ? 1 : 0)
+            .ThenBy(t => Math.Max(Math.Abs(t.X - standX), Math.Abs(t.Y - standY)))
+            .ThenBy(t => Math.Abs(t.X - standX) + Math.Abs(t.Y - standY))
+            .ThenBy(t => Math.Abs(t.Y - standY))
+            .ThenBy(t => t.X)
+            .ToList();
+        var taken = _cast.Where(c => c.Member.Place != null).Select(c => Square(c.Member.Place!.Value)).ToHashSet();
+        for (var i = 0; i < _cast.Count; i++)
+        {
+            if (_cast[i].Member.Place != null)
+                continue;
+            (int X, int Y) square = squares.FirstOrDefault(s => !taken.Contains(s), (standX, standY));
+            taken.Add(square);
+            _cast[i] = (_cast[i].Member with { Place = new Vector2(square.X + 0.5f, square.Y + 0.5f) }, _cast[i].Sprite);
+        }
+    }
+
+    private static (int X, int Y) Square(Vector2 place) => ((int)MathF.Floor(place.X), (int)MathF.Floor(place.Y));
+
+    /// <summary>Moves the selected character to stand with its middle here, in tiles, as dragging it does.</summary>
+    public void MoveSelected(Vector2 place)
+    {
+        var index = CastList.SelectedIndex;
+        if (index < 0 || index >= _cast.Count || _cast[index].Member.Place == place)
+            return;
+        _cast[index] = (_cast[index].Member with { Place = place }, _cast[index].Sprite);
+        Redraw();
+    }
+
+    private List<PlacedCharacter> Placed() =>
+        _cast.Select(c =>
+        {
+            var (x, y) = _session!.CastScale(c.Member);
+            return new PlacedCharacter(c.Sprite, x, y, c.Member.Place ?? Vector2.Zero);
+        }).ToList();
+
+    // The tiles shown: the whole room, or close round the characters, a square past them each way.
+    private Box Crop(RoomScene scene, IReadOnlyList<PlacedCharacter> placed)
+    {
+        var whole = scene.GroupExtent(placed);
+        if (_options.RoomTiles == ShareOptions.WholeRoom || placed.Count == 0)
+            return whole;
+        var box = Box.Empty;
+        foreach (var character in placed)
+            box = box.Union(RoomScene.Bounds(character));
+        return new Box(Math.Max(whole.MinX, MathF.Floor(box.MinX) - 1), Math.Max(whole.MinY, MathF.Floor(box.MinY) - 1),
+            Math.Min(whole.MaxX, MathF.Ceiling(box.MaxX) + 1), Math.Min(whole.MaxY, MathF.Ceiling(box.MaxY) + 1));
+    }
+
+    // Draws the picture in the demo room; false while the room loads or when none is chosen.
+    private bool RedrawRoom(IReadOnlyList<CreditLine> castCredits, string title)
+    {
+        if (ChosenRoom() is not { } room)
+            return false;
+        if (SceneFor(room) is not { } scene)
+        {
+            SizeText.Text = $"Loading the {room.Name} demo room...";
+            return false;
+        }
+        PlaceNew();
+        var placed = Placed();
+        var crop = _drag?.Crop ?? Crop(scene, placed);
+        var lit = _options.Lit && scene.Light != null;
+        var names = _cast.OrderBy(c => c.Member.Place?.X).ThenByDescending(c => c.Member.Place?.Y).Select(c => c.Member.Name).ToList();
+
+        var tiles = scene.CreditsWithin(crop);
+        var credits = castCredits.Concat(tiles).ToList();
+        var words = new GroupPicture.Words(title, CreditLine(credits, tiles.Count > 0));
+        FullCredits = CreditsText(_cast.Select(c => c.Member).ToList(), castCredits)
+            + (tiles.Count > 0 ? Environment.NewLine + $"The {scene.Room.Name} demo room around them:" + Environment.NewLine
+                + string.Join(Environment.NewLine, tiles.Select(c => $"- {c.Rsi}: {c.License ?? "licence not stated"}; {c.Copyright ?? "authors not stated"}")) : "");
+
+        // The asked zoom, then each smaller one, until the picture is within bounds.
+        var asked = Math.Clamp(_options.Zoom, 1, 16);
+        var zoom = 1;
+        foreach (var z in Zooms.Where(z => z < asked).Reverse().Prepend(asked).Append(1))
+        {
+            var (w, h) = ((int)((crop.MaxX - crop.MinX) * 32 * z), (int)((crop.MaxY - crop.MinY) * 32 * z));
+            var size = GroupPicture.RoomSize(w, h, names, _options, words, z);
+            zoom = z;
+            if (size.Width <= SharePicture.MaxSide && size.Height <= SharePicture.MaxSide)
+                break;
+        }
+
+        if (_roomArea is not { } drawn || drawn.Scene != scene || drawn.Lit != lit || drawn.Zoom != zoom || drawn.Crop != crop || !drawn.Cast.SequenceEqual(placed))
+        {
+            _roomArea?.Area.Dispose();
+            using var painted = scene.PaintGroup(FloorCanvas.Plate, placed, lit, zoom).Picture;
+            var tile = 32 * zoom;
+            var extent = scene.GroupExtent(placed);
+            var area = new SKBitmap((int)((crop.MaxX - crop.MinX) * tile), (int)((crop.MaxY - crop.MinY) * tile), SKColorType.Rgba8888, SKAlphaType.Premul);
+            using (var canvas = new SKCanvas(area))
+            {
+                canvas.Clear(Space);
+                canvas.DrawBitmap(painted, (extent.MinX - crop.MinX) * tile, (crop.MaxY - extent.MaxY) * tile);
+            }
+            _roomArea = drawn = (scene, lit, zoom, crop, placed, area);
+        }
+
+        _picture?.Dispose();
+        _picture = GroupPicture.ComposeRoom(drawn.Area, names, _options, words, zoom);
+        _roomView = (crop, zoom, (_picture.Width - drawn.Area.Width) / 2);
+        Show(Marked(_picture));
+        var note = _options.Lit && scene.Light == null
+            ? scene.LightProblem != null ? $"; drawn flat lit, as the light could not be worked out ({scene.LightProblem})" : "; no lamps light this room, so it is drawn flat lit"
+            : "";
+        SizeText.Text = $"{_picture.Width} × {_picture.Height} pixels"
+            + (zoom < asked ? $" (drawn at {zoom}× to stay within {SharePicture.MaxSide} pixels)" : $" ({zoom}×)") + note;
+        return true;
+    }
+
+    // The picture as the window shows it: the selected character's square lit up and a dashed
+    // line round it, which the saved or copied picture never has.
+    private SKBitmap Marked(SKBitmap picture)
+    {
+        var shown = picture.Copy();
+        if (_roomView is not { } view || CastList.SelectedIndex is var i && (i < 0 || i >= _cast.Count) || _cast[i].Member.Place is not { } place)
+            return shown;
+        var (x, y) = _session!.CastScale(_cast[i].Member);
+        var bounds = RoomScene.Bounds(new PlacedCharacter(_cast[i].Sprite, x, y, place));
+        var tile = 32f * view.Zoom;
+        float Left(float tx) => view.Left + (tx - view.Crop.MinX) * tile;
+        float Top(float ty) => (view.Crop.MaxY - ty) * tile;
+        using var canvas = new SKCanvas(shown);
+        canvas.ClipRect(SKRect.Create(view.Left, 0, (view.Crop.MaxX - view.Crop.MinX) * tile, (view.Crop.MaxY - view.Crop.MinY) * tile));
+        var square = Square(place);
+        using var fill = new SKPaint { Color = Amber.WithAlpha(48) };
+        canvas.DrawRect(SKRect.Create(Left(square.X), Top(square.Y + 1), tile, tile), fill);
+        using var dashes = new SKPaint
+        {
+            Color = Amber, Style = SKPaintStyle.Stroke, StrokeWidth = Math.Max(1, view.Zoom / 2f),
+            PathEffect = SKPathEffect.CreateDash([3f * view.Zoom, 2f * view.Zoom], 0),
+        };
+        canvas.DrawRect(new SKRect(Left(bounds.MinX), Top(bounds.MaxY), Left(bounds.MaxX), Top(bounds.MinY)), dashes);
+        return shown;
+    }
+
+    // ----- Picking and dragging characters in the picture -----
+
+    // A point of the picture under the pointer, in the room's tiles; null outside the room.
+    private Vector2? PointAt(PointerEventArgs e)
+    {
+        if (_options.Layout != GroupLayout.DemoRoom || _roomView is not { } view || _picture == null || PictureImage.Bounds.Width <= 0)
+            return null;
+        var position = e.GetPosition(PictureImage);
+        var px = position.X * _picture.Width / PictureImage.Bounds.Width;
+        var py = position.Y * _picture.Height / PictureImage.Bounds.Height;
+        var tile = 32.0 * view.Zoom;
+        return new Vector2((float)(view.Crop.MinX + (px - view.Left) / tile), (float)(view.Crop.MaxY - py / tile));
+    }
+
+    // The character drawn on top at a point: the last in the game's order whose picture is not clear there.
+    private int? CharacterAt(Vector2 point)
+    {
+        int? found = null;
+        var order = _cast.Select((c, i) => (c, i)).Where(x => x.c.Member.Place != null)
+            .OrderBy(x => -(x.c.Member.Place!.Value.Y - 0.5f)).ThenBy(x => x.i);
+        foreach (var ((member, sprite), index) in order)
+        {
+            var (sx, sy) = _session!.CastScale(member);
+            var bounds = RoomScene.Bounds(new PlacedCharacter(sprite, sx, sy, member.Place!.Value));
+            if (point.X < bounds.MinX || point.X >= bounds.MaxX || point.Y <= bounds.MinY || point.Y > bounds.MaxY)
+                continue;
+            var x = (int)((point.X - bounds.MinX) / (bounds.MaxX - bounds.MinX) * sprite.Width);
+            var y = (int)((bounds.MaxY - point.Y) / (bounds.MaxY - bounds.MinY) * sprite.Height);
+            if (sprite.GetPixel(Math.Clamp(x, 0, sprite.Width - 1), Math.Clamp(y, 0, sprite.Height - 1)).Alpha > 0)
+                found = index;
+        }
+        return found;
+    }
+
+    private void OnPicturePressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (PointAt(e) is not { } point || !e.GetCurrentPoint(PictureImage).Properties.IsLeftButtonPressed || _roomView is not { } view)
+            return;
+        if (CharacterAt(point) is not { } index)
+            return;
+        CastList.SelectedIndex = index;
+        _drag = (index, _cast[index].Member.Place!.Value - point, view.Crop);
+        e.Pointer.Capture(PictureImage);
+        e.Handled = true;
+        Redraw();
+    }
+
+    private void OnPictureMoved(object? sender, PointerEventArgs e)
+    {
+        if (_drag is not { } drag || PointAt(e) is not { } point || drag.Index != CastList.SelectedIndex)
+            return;
+        var to = point + drag.Offset;
+        // Whole squares, or with Shift, half squares.
+        var place = e.KeyModifiers.HasFlag(KeyModifiers.Shift)
+            ? new Vector2(MathF.Round(to.X * 2) / 2, MathF.Round(to.Y * 2) / 2)
+            : new Vector2(MathF.Floor(to.X) + 0.5f, MathF.Floor(to.Y) + 0.5f);
+        MoveSelected(place);
+    }
+
+    private void OnPictureReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (_drag == null)
+            return;
+        _drag = null;
+        e.Pointer.Capture(null);
+        Redraw();
+    }
+}
