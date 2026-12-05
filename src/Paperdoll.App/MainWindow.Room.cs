@@ -68,6 +68,7 @@ public partial class MainWindow
         RoomBox.ItemsSource = _roomChoices.Select(r => r.Name).Prepend("By job").ToList();
         RoomBox.SelectedIndex = _roomChoices.FindIndex(r => r.Id == _settings.Room) + 1;
         RoomBox.IsEnabled = FloorShown() == FloorMode.DemoRoom;
+        DemoRoomControls.IsVisible = FloorShown() == FloorMode.DemoRoom;
         _refreshing = wasRefreshing;
     }
 
