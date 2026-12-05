@@ -8,8 +8,8 @@
     <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
         <Button Content="Copy picture" Click="OnCopy" ToolTip.Tip="Copy the picture, to paste wherever you want to share it" />
-        <Button Content="Save as PNG..." Click="OnSave" />
-        <Button Content="Close" Width="80" Click="OnClose" />
+        <Button Classes="primary" Content="Save as PNG..." Click="OnSave" />
+        <Button Content="Close" Width="80" Click="OnClose" IsCancel="True" />
       </StackPanel>
       <TextBlock Name="StatusText" Classes="hint" VerticalAlignment="Center" TextWrapping="Wrap" />
     </DockPanel>

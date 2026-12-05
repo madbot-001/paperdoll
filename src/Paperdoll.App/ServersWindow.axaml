@@ -10,8 +10,8 @@
                Text="Pick the server you play on. Paperdoll reads which fork and version it runs from its public info page and loads exactly that, so the choices match the server." />
     <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="5">
-        <Button Name="MatchButton" Content="Match" Width="80" Click="OnMatch" IsEnabled="False" />
-        <Button Content="Close" Width="80" Click="OnClose" />
+        <Button Name="MatchButton" Classes="primary" Content="Match" Width="80" Click="OnMatch" IsEnabled="False" IsDefault="True" />
+        <Button Content="Close" Width="80" Click="OnClose" IsCancel="True" />
       </StackPanel>
       <TextBlock Name="StatusText" Classes="hint" VerticalAlignment="Center" TextWrapping="Wrap" />
     </DockPanel>

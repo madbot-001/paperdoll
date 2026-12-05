@@ -19,6 +19,13 @@ public partial class MainWindow
         JobFilter.TextChanged += (_, _) => FilterJobs();
         TraitFilter.TextChanged += (_, _) => FilterTraits();
         WardrobeFilter.TextChanged += (_, _) => FilterWardrobe();
+        // The buttons that act on the chosen row do nothing without one.
+        SpeciesGrid.SelectionChanged += (_, _) => UpdateRowActions();
+        MarkingGrid.SelectionChanged += (_, _) => UpdateRowActions();
+        JobGrid.SelectionChanged += (_, _) => UpdateRowActions();
+        TraitGrid.SelectionChanged += (_, _) => UpdateRowActions();
+        UpdateRowActions();
+
         // These hints are cut with an ellipsis when the bar is narrow; their tip says all of it.
         foreach (var hint in new[] { MarkingScope, TraitTotals, WardrobeCount })
         {
@@ -52,6 +59,15 @@ public partial class MainWindow
             };
             ToolTip.SetTip(row, tip);
         };
+    }
+
+    private void UpdateRowActions()
+    {
+        UseSpeciesButton.IsEnabled = SpeciesGrid.SelectedItem != null;
+        AddMarkingButton.IsEnabled = MarkingGrid.SelectedItem != null;
+        PickTraitButton.IsEnabled = TraitGrid.SelectedItem != null;
+        foreach (var button in JobActions.Children.OfType<Button>())
+            button.IsEnabled = JobGrid.SelectedItem != null;
     }
 
     // Pixel art scaled up stays square-edged, as in the preview.

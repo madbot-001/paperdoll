@@ -5,7 +5,7 @@
         Title="About Paperdoll"
         Width="460" Height="290" CanResize="False" WindowStartupLocation="CenterOwner">
   <DockPanel Margin="10">
-    <Button DockPanel.Dock="Bottom" Content="OK" Width="80" HorizontalAlignment="Right" Click="OnOk" />
+    <Button DockPanel.Dock="Bottom" Content="OK" Width="80" HorizontalAlignment="Right" Click="OnOk" IsCancel="True" />
     <!-- The katashiro outline, as in Assets/katashiro.svg. -->
     <Path DockPanel.Dock="Left" Width="64" Height="64" Margin="0,2,14,0" VerticalAlignment="Top" Stretch="None"
           Stroke="{StaticResource TextBrush}" StrokeThickness="2.5" StrokeJoin="Round"

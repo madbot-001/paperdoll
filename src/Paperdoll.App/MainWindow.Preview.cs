@@ -14,7 +14,7 @@ public partial class MainWindow
 
     private int _zoom = 6;
     private Direction _direction = Direction.South;
-    private readonly Border[] _facingCells = new Border[4];
+    private readonly Button[] _facingCells = new Button[4];
     private readonly Image[] _facingImages = new Image[4];
     private readonly Dictionary<string, Bitmap> _portraits = [];
 
@@ -22,6 +22,7 @@ public partial class MainWindow
     {
         ZoomBox.ItemsSource = ZoomLevels;
         ZoomBox.SelectedItem = "6x";
+        KeyDown += OnFacingKey;
 
         for (var i = 0; i < 4; i++)
         {
@@ -31,17 +32,32 @@ public partial class MainWindow
             var stack = new StackPanel { Spacing = 1 };
             stack.Children.Add(image);
             stack.Children.Add(new TextBlock { Text = Facings[i] });
-            var cell = new Border { Classes = { "facing" }, Child = stack };
-            ToolTip.SetTip(cell, $"Show facing {Facings[i].ToLowerInvariant()}");
-            cell.PointerPressed += (_, _) =>
-            {
-                _direction = direction;
-                RefreshPreview();
-            };
+            var cell = new Button { Classes = { "facing" }, Content = stack };
+            ToolTip.SetTip(cell, $"Show facing {Facings[i].ToLowerInvariant()} ([ and ] step through the facings)");
+            cell.Click += (_, _) => Face(direction);
             _facingCells[i] = cell;
             _facingImages[i] = image;
             FacingStrip.Children.Add(cell);
         }
+    }
+
+    private void Face(Direction direction)
+    {
+        _direction = direction;
+        RefreshPreview();
+    }
+
+    // [ and ] step back and forward through the facings, in the order of the strip.
+    private void OnFacingKey(object? sender, Avalonia.Input.KeyEventArgs e)
+    {
+        if (e.Handled || e.KeyModifiers != Avalonia.Input.KeyModifiers.None || _session?.Look == null)
+            return;
+        var step = e.Key switch { Avalonia.Input.Key.OemOpenBrackets => -1, Avalonia.Input.Key.OemCloseBrackets => 1, _ => 0 };
+        // A letter being typed is not a command.
+        if (step == 0 || e.Source is TextBox || FocusManager?.GetFocusedElement() is TextBox)
+            return;
+        Face((Direction)(((int)_direction + step + 4) % 4));
+        e.Handled = true;
     }
 
     private List<(string Id, string Name)> _jobs = [];

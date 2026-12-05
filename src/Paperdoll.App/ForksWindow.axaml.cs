@@ -1,5 +1,6 @@
 using System.Globalization;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Paperdoll.Core.Editing;
 using Paperdoll.Core.Forks;
@@ -260,6 +261,13 @@ public partial class ForksWindow : Window
     {
         if (Selected is { } row)
             Close(new ForkChoice(row.Fork, Update: false));
+    }
+
+    // As the Open button, for a fork that can be opened.
+    private void OnForkDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        if (OpenButton.IsEnabled)
+            OnOpenFork(sender, e);
     }
 
     private void OnUpdateFork(object? sender, RoutedEventArgs e)

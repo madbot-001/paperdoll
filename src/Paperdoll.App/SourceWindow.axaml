@@ -6,7 +6,7 @@
         Width="460" SizeToContent="Height" CanResize="False" WindowStartupLocation="CenterOwner">
   <DockPanel Margin="12">
     <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right" Margin="0,12,0,0">
-      <Button Name="ContinueButton" Content="Continue" Width="90" Click="OnContinue" IsDefault="True" />
+      <Button Name="ContinueButton" Classes="primary" Content="Continue" Width="90" Click="OnContinue" IsDefault="True" />
       <Button Content="Cancel" Width="90" Click="OnCancel" IsCancel="True" />
     </StackPanel>
     <StackPanel Spacing="2">

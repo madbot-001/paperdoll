@@ -9,7 +9,7 @@
     <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Margin="0,0,0,6"
                Text="Download the forks you want (10 to 30 MB each), or read one from a game folder or the SS14 launcher on this computer; those are never changed. A few forks cannot be edited yet." />
     <StackPanel DockPanel.Dock="Right" Spacing="5" Margin="8,0,0,0" Width="126">
-      <Button Name="OpenButton" Content="Open" Click="OnOpenFork" HorizontalAlignment="Stretch" />
+      <Button Name="OpenButton" Classes="primary" Content="Open" Click="OnOpenFork" IsDefault="True" HorizontalAlignment="Stretch" />
       <Button Name="UpdateButton" Content="Update" Click="OnUpdateFork" HorizontalAlignment="Stretch" />
       <Button Name="RemoveButton" Content="Remove" Click="OnRemoveFork" HorizontalAlignment="Stretch" />
       <Button Name="FolderButton" Content="From folder..." Click="OnFromFolder" HorizontalAlignment="Stretch" Margin="0,12,0,0"
@@ -20,14 +20,14 @@
               ToolTip.Tip="Download this fork again rather than reading it from its game folder or launcher copy; a game folder is left as it is" />
       <Button Content="Files..." Click="OnFiles" HorizontalAlignment="Stretch" Margin="0,12,0,0"
               ToolTip.Tip="Where downloads are kept, their size, and cleaning up after updates" />
-      <Button Content="Close" Click="OnClose" HorizontalAlignment="Stretch" Margin="0,12,0,0" />
+      <Button Content="Close" Click="OnClose" IsCancel="True" HorizontalAlignment="Stretch" Margin="0,12,0,0" />
     </StackPanel>
     <TextBlock DockPanel.Dock="Bottom" Name="StatusText" Classes="hint" Margin="0,6,0,0" />
     <CheckBox DockPanel.Dock="Bottom" Name="AdultBox" Content="Show 18+ forks" Margin="0,6,0,0" IsCheckedChanged="OnAdultChanged"
               ToolTip.Tip="Forks whose servers are listed as 18+. One you have already downloaded is always shown." />
     <TextBlock DockPanel.Dock="Bottom" Name="LauncherText" Classes="hint" TextWrapping="Wrap" Margin="0,6,0,0" IsVisible="False" />
     <Border Classes="pane">
-    <DataGrid Name="ForkGrid" IsReadOnly="True" SelectionMode="Single" SelectionChanged="OnSelection" x:DataType="app:ForkRow">
+    <DataGrid Name="ForkGrid" IsReadOnly="True" SelectionMode="Single" SelectionChanged="OnSelection" DoubleTapped="OnForkDoubleTapped" x:DataType="app:ForkRow">
       <DataGrid.Columns>
         <DataGridTextColumn Header="Fork" Binding="{Binding Name}" Width="150" />
         <DataGridTextColumn Header="Model" Binding="{Binding Model}" Width="52" />

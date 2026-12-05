@@ -149,7 +149,7 @@
                   <Border Classes="filterbar" DockPanel.Dock="Top">
                     <DockPanel>
                       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="3">
-                        <Button Classes="small" Name="UseSpeciesButton" Content="Use this species" Click="OnUseSpecies" />
+                        <Button Classes="small primary" Name="UseSpeciesButton" Content="Use this species" Click="OnUseSpecies" />
                         <Button Classes="small" Name="SpeciesBackButton" Content="Back" Click="OnSpeciesBack" />
                       </StackPanel>
                       <Grid>
@@ -220,7 +220,7 @@
                 <DockPanel Name="JobsPanel">
                   <Border Classes="filterbar" DockPanel.Dock="Top">
                     <DockPanel>
-                      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="3">
+                      <StackPanel Name="JobActions" DockPanel.Dock="Right" Orientation="Horizontal" Spacing="3">
                         <TextBlock Classes="hint" Text="Priority" Margin="0,0,3,0" />
                         <Button Classes="small" Content="High" Click="OnSetPriority" Tag="High" />
                         <Button Classes="small" Content="Medium" Click="OnSetPriority" Tag="Medium" />
@@ -282,7 +282,7 @@
                 <DockPanel Name="TraitsPanel">
                   <Border Classes="filterbar" DockPanel.Dock="Top">
                     <DockPanel>
-                      <Button DockPanel.Dock="Right" Classes="small" Content="Pick / remove" Click="OnToggleTrait" />
+                      <Button DockPanel.Dock="Right" Classes="small" Name="PickTraitButton" Content="Pick / remove" Click="OnToggleTrait" />
                       <Grid ColumnSpacing="8">
                         <Grid.ColumnDefinitions>
                           <ColumnDefinition Width="*" MinWidth="110" MaxWidth="200" />

@@ -125,12 +125,61 @@
     <Setter Property="FontSize" Value="11" />
   </Style>
 
+  <!-- Keyboard focus: the same blue line the mouse hover draws. -->
+  <Style Selector="Button:focus-visible /template/ Border#face">
+    <Setter Property="BorderBrush" Value="{StaticResource HoverLineBrush}" />
+  </Style>
+
+  <!-- The one action a dialog is for. -->
+  <Style Selector="Button.primary">
+    <Setter Property="Background" Value="{StaticResource SelectBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource HoverLineBrush}" />
+    <Setter Property="Foreground" Value="#FFFFFF" />
+  </Style>
+  <Style Selector="Button.primary:pointerover /template/ Border#face">
+    <Setter Property="Background" Value="#3A70A6" />
+    <Setter Property="BorderBrush" Value="#7FA3CC" />
+  </Style>
+  <Style Selector="Button.primary:pressed /template/ Border#face">
+    <Setter Property="Background" Value="#2A4A70" />
+  </Style>
+  <Style Selector="Button.primary:focus-visible /template/ Border#face">
+    <Setter Property="BorderBrush" Value="{StaticResource TextBrush}" />
+  </Style>
+
+  <!-- A name that opens its page, in a row of the page. -->
+  <Style Selector="Button.link">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Foreground" Value="#7FA3CC" />
+    <Setter Property="Padding" Value="0,1" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
+  </Style>
+  <Style Selector="Button.link:pointerover /template/ Border#face, Button.link:pressed /template/ Border#face">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+  </Style>
+  <Style Selector="Button.link:pointerover TextBlock">
+    <Setter Property="TextDecorations" Value="Underline" />
+  </Style>
+  <Style Selector="Button.link:focus-visible /template/ Border#face">
+    <Setter Property="BorderBrush" Value="{StaticResource HoverLineBrush}" />
+  </Style>
+
   <Style Selector="TextBox">
     <Setter Property="Background" Value="{StaticResource InputBrush}" />
     <Setter Property="BorderBrush" Value="#4A535E" />
     <Setter Property="Padding" Value="4,2" />
     <Setter Property="MinHeight" Value="21" />
     <Setter Property="CornerRadius" Value="0" />
+  </Style>
+  <!-- Placeholder text, legible on the input colour. -->
+  <!-- The theme draws the placeholder at half opacity and a style cannot change that, so the
+       colour is raised until the half-faded result is about the muted grey. -->
+  <Style Selector="TextBox">
+    <Setter Property="PlaceholderForeground" Value="#E3E9EF" />
   </Style>
   <Style Selector="TextBox:focus /template/ Border#border">
     <Setter Property="BorderBrush" Value="{StaticResource SelectBrush}" />
@@ -285,6 +334,9 @@
   <Style Selector="Border.label TextBlock">
     <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
   </Style>
+  <Style Selector="Border.label Button.link TextBlock">
+    <Setter Property="Foreground" Value="#7FA3CC" />
+  </Style>
   <Style Selector="Border.value">
     <Setter Property="Background" Value="{StaticResource FieldBrush}" />
     <Setter Property="BorderBrush" Value="{StaticResource SoftLineBrush}" />
@@ -357,6 +409,9 @@
   <Style Selector="RadioButton.tab.wrapped:checked /template/ Border#tab">
     <Setter Property="BorderBrush" Value="{StaticResource SelectBrush}" />
   </Style>
+  <Style Selector="RadioButton.tab:focus-visible /template/ Border#tab">
+    <Setter Property="BorderBrush" Value="{StaticResource HoverLineBrush}" />
+  </Style>
   <Style Selector="RadioButton.tab:checked /template/ ContentPresenter">
     <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
   </Style>
@@ -378,22 +433,31 @@
     <Setter Property="Margin" Value="0,4" />
   </Style>
 
-  <!-- Facing picker under the preview -->
-  <Style Selector="Border.facing">
+  <!-- Facing picker under the preview: buttons, so the keyboard reaches them -->
+  <Style Selector="Button.facing">
     <Setter Property="BorderBrush" Value="#3B434C" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="Background" Value="#1B1F24" />
+    <Setter Property="CornerRadius" Value="0" />
     <Setter Property="Cursor" Value="Hand" />
     <Setter Property="Margin" Value="3,0" />
     <Setter Property="Padding" Value="0,0,0,2" />
+    <Setter Property="MinHeight" Value="0" />
   </Style>
-  <Style Selector="Border.facing:pointerover">
+  <Style Selector="Button.facing:pointerover /template/ Border#face, Button.facing:pressed /template/ Border#face">
+    <Setter Property="Background" Value="#1B1F24" />
     <Setter Property="BorderBrush" Value="#5C86B8" />
   </Style>
-  <Style Selector="Border.facing.chosen">
+  <Style Selector="Button.facing.chosen /template/ Border#face, Button.facing.chosen:pointerover /template/ Border#face, Button.facing.chosen:pressed /template/ Border#face">
     <Setter Property="BorderBrush" Value="#E7B347" />
   </Style>
-  <Style Selector="Border.facing TextBlock">
+  <Style Selector="Button.facing:focus-visible /template/ Border#face">
+    <Setter Property="BorderBrush" Value="{StaticResource HoverLineBrush}" />
+  </Style>
+  <Style Selector="Button.facing.chosen:focus-visible /template/ Border#face">
+    <Setter Property="BorderBrush" Value="{StaticResource TextBrush}" />
+  </Style>
+  <Style Selector="Button.facing TextBlock">
     <Setter Property="Foreground" Value="#9AA4AF" />
     <Setter Property="FontSize" Value="10" />
     <Setter Property="HorizontalAlignment" Value="Center" />

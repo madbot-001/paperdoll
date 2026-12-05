@@ -423,11 +423,8 @@ public partial class MainWindow
             var applied = Applied(session.Look!, organ.Category, layer).Count;
             var limit = shared ? null : session.LayerLimit(organ, layer);
             var available = session.AvailableMarkings(organ, layer).Count;
-            var open = new Button { Classes = { "crumb" }, Content = Words(layer), HorizontalAlignment = HorizontalAlignment.Left };
-            var target = new Node(NodeKind.Layer, organ.Category, layer);
-            open.Click += (_, _) => Select(target);
             var held = limit is { } max ? $"{applied} of {max}" : shared ? $"{applied}" : $"{applied} of any";
-            AddRow("", open, $"{held}, {available} to choose from");
+            AddLinkRow(Words(layer), new Node(NodeKind.Layer, organ.Category, layer), $"{held}, {available} to choose from");
         }
     }
 
@@ -560,10 +557,8 @@ public partial class MainWindow
         {
             if (!outfits.Groups.TryGetValue(groupId, out var group) || group.Hidden)
                 continue;
-            var open = new Button { Classes = { "crumb" }, Content = session.Content.Strings.Get(group.NameKey), HorizontalAlignment = HorizontalAlignment.Left };
-            var target = new Node(NodeKind.LoadoutGroup, Group: groupId);
-            open.Click += (_, _) => Select(target);
-            AddRow("", open, chosen.Count == 0 ? "Nothing" : string.Join(", ", chosen.Select(session.LoadoutName)));
+            AddLinkRow(session.Content.Strings.Get(group.NameKey), new Node(NodeKind.LoadoutGroup, Group: groupId),
+                chosen.Count == 0 ? "Nothing" : string.Join(", ", chosen.Select(session.LoadoutName)));
         }
 
         AddSpawnList();
@@ -803,15 +798,12 @@ public partial class MainWindow
         foreach (var category in catalog.Categories.Values.OrderBy(c => c.Priority).ThenBy(c => session.Content.Strings.Get(c.NameKey), StringComparer.CurrentCulture))
         {
             var inCategory = picked.Where(t => t.Category == category.Id).ToList();
-            var open = new Button { Classes = { "crumb" }, Content = session.Content.Strings.Get(category.NameKey), HorizontalAlignment = HorizontalAlignment.Left };
-            var target = new Node(NodeKind.TraitCategory, Group: category.Id);
-            open.Click += (_, _) => Select(target);
             var limits = new List<string> { inCategory.Count == 0 ? "none picked" : string.Join(", ", inCategory.Select(t => session.Content.Strings.Get(t.NameKey))) };
             if (category.MaxTraits is { } maxTraits)
                 limits.Add($"up to {maxTraits}");
             if (category.MaxPoints is { } categoryPoints)
                 limits.Add($"{inCategory.Sum(t => t.Cost)} of {categoryPoints} points");
-            AddRow("", open, string.Join("; ", limits));
+            AddLinkRow(session.Content.Strings.Get(category.NameKey), new Node(NodeKind.TraitCategory, Group: category.Id), string.Join("; ", limits));
         }
     }
 
@@ -954,6 +946,23 @@ public partial class MainWindow
             value = stack;
         }
         var valueCell = new Border { Classes = { "value" }, Child = value };
+        Grid.SetRow(labelCell, row);
+        Grid.SetRow(valueCell, row);
+        Grid.SetColumn(valueCell, 1);
+        Inspector.Children.Add(labelCell);
+        Inspector.Children.Add(valueCell);
+    }
+
+    // A row whose name opens the part it names, with what that part holds beside it.
+    private void AddLinkRow(string name, Node target, string summary)
+    {
+        var open = new Button { Classes = { "link" }, Content = new TextBlock { Text = name + " ›", TextTrimming = TextTrimming.CharacterEllipsis } };
+        ToolTip.SetTip(open, name);
+        open.Click += (_, _) => Select(target);
+
+        var row = NextRow();
+        var labelCell = new Border { Classes = { "label" }, Padding = new Thickness(8, 2, 4, 2), Child = open };
+        var valueCell = new Border { Classes = { "value" }, Child = new TextBlock { Text = summary, Margin = new Thickness(4, 2), VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap } };
         Grid.SetRow(labelCell, row);
         Grid.SetRow(valueCell, row);
         Grid.SetColumn(valueCell, 1);
