@@ -265,9 +265,11 @@
                   </Border>
                   <DataGrid Name="JobGrid" IsReadOnly="True" SelectionMode="Single" x:DataType="app:JobRow" DoubleTapped="OnJobDoubleTapped">
                     <DataGrid.Columns>
-                      <DataGridTextColumn Header="Job" Binding="{Binding Name}" Width="190" />
+                      <!-- The Job, Priority and Preview cells are built in MainWindow.Jobs.cs. -->
+                      <DataGridTemplateColumn Header="Job" Width="190" SortMemberPath="Name" />
                       <DataGridTextColumn Header="Department" Binding="{Binding Department}" Width="160" />
-                      <DataGridTextColumn Header="Priority" Binding="{Binding Priority}" Width="80" />
+                      <DataGridTemplateColumn Header="Priority" Width="112" CanUserSort="False" />
+                      <DataGridTemplateColumn Header="" Width="62" CanUserSort="False" />
                       <DataGridTextColumn Header="Loadout groups" Binding="{Binding Groups}" Width="110" />
                       <DataGridTextColumn Header="Id" Binding="{Binding Id}" Width="*" FontFamily="{StaticResource MonoFont}" />
                     </DataGrid.Columns>

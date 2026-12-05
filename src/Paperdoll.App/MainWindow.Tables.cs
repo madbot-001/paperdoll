@@ -23,6 +23,7 @@ public partial class MainWindow
         SpeciesGrid.SelectionChanged += (_, _) => UpdateRowActions();
         MarkingGrid.SelectionChanged += (_, _) => UpdateRowActions();
         JobGrid.SelectionChanged += (_, _) => UpdateRowActions();
+        SetUpJobColumns();
         TraitGrid.SelectionChanged += (_, _) => UpdateRowActions();
         UpdateRowActions();
 

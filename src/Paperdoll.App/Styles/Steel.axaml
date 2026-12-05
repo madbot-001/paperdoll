@@ -168,6 +168,47 @@
     <Setter Property="BorderBrush" Value="{StaticResource HoverLineBrush}" />
   </Style>
 
+  <!-- The priority buttons inside a row of the Jobs table; the one that is set takes its priority's colours. -->
+  <Style Selector="Button.prio">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="Width" Value="22" />
+    <Setter Property="Height" Value="16" />
+    <Setter Property="FontSize" Value="10" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.prio.high, Button.prio.high:pointerover, Button.prio.high:pressed">
+    <Setter Property="Foreground" Value="#F5D07A" />
+  </Style>
+  <Style Selector="Button.prio.high /template/ Border#face, Button.prio.high:pointerover /template/ Border#face, Button.prio.high:pressed /template/ Border#face">
+    <Setter Property="Background" Value="#3A3120" />
+    <Setter Property="BorderBrush" Value="#F5D07A" />
+  </Style>
+  <Style Selector="Button.prio.medium, Button.prio.medium:pointerover, Button.prio.medium:pressed">
+    <Setter Property="Foreground" Value="#B4D3F5" />
+  </Style>
+  <Style Selector="Button.prio.medium /template/ Border#face, Button.prio.medium:pointerover /template/ Border#face, Button.prio.medium:pressed /template/ Border#face">
+    <Setter Property="Background" Value="#243952" />
+    <Setter Property="BorderBrush" Value="#B4D3F5" />
+  </Style>
+  <Style Selector="Button.prio.low, Button.prio.low:pointerover, Button.prio.low:pressed">
+    <Setter Property="Foreground" Value="#9FD4C5" />
+  </Style>
+  <Style Selector="Button.prio.low /template/ Border#face, Button.prio.low:pointerover /template/ Border#face, Button.prio.low:pressed /template/ Border#face">
+    <Setter Property="Background" Value="#253632" />
+    <Setter Property="BorderBrush" Value="#9FD4C5" />
+  </Style>
+  <Style Selector="Button.prio.never /template/ Border#face, Button.prio.never:pointerover /template/ Border#face, Button.prio.never:pressed /template/ Border#face">
+    <Setter Property="Background" Value="{StaticResource InputBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource MutedBrush}" />
+  </Style>
+
   <Style Selector="TextBox">
     <Setter Property="Background" Value="{StaticResource InputBrush}" />
     <Setter Property="BorderBrush" Value="#4A535E" />
