@@ -1,0 +1,42 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!-- Tiles of a TileGrid: square-cornered buttons, blue when chosen, a light edge when in use. -->
+  <Style Selector="Button.tile">
+    <Setter Property="Background" Value="{DynamicResource FieldBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource SoftLineBrush}" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="Padding" Value="2" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Top" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.tile:pointerover /template/ Border#face, Button.tile:pressed /template/ Border#face">
+    <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource HoverLineBrush}" />
+  </Style>
+  <Style Selector="Button.tile.marked /template/ Border#face">
+    <Setter Property="BorderBrush" Value="#7FA3CC" />
+  </Style>
+  <Style Selector="Button.tile.chosen /template/ Border#face, Button.tile.chosen:pointerover /template/ Border#face, Button.tile.chosen:pressed /template/ Border#face">
+    <Setter Property="Background" Value="{DynamicResource SelectBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource HoverLineBrush}" />
+  </Style>
+  <Style Selector="Button.tile:focus-visible /template/ Border#face">
+    <Setter Property="BorderBrush" Value="{DynamicResource TextBrush}" />
+  </Style>
+  <Style Selector="Button.tile TextBlock">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="TextAlignment" Value="Center" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="Button.tile TextBlock.hint">
+    <Setter Property="FontSize" Value="10" />
+    <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+  </Style>
+  <Style Selector="Button.tile.chosen TextBlock.hint">
+    <Setter Property="Foreground" Value="#D6DBE1" />
+  </Style>
+</Styles>

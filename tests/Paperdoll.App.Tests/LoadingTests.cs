@@ -75,10 +75,10 @@ public class LoadingTests
             window.Show();
             Dispatcher.UIThread.RunJobs();
             T Find<T>(string name) where T : class => Avalonia.Controls.NameScopeExtensions.Find<T>(window, name)!;
-            var grid = Find<Avalonia.Controls.DataGrid>("SpeciesGrid");
+            var tiles = Find<Paperdoll.App.Controls.TileGrid>("SpeciesTiles");
             window.ShowSpeciesPicker();
             Dispatcher.UIThread.RunJobs();
-            Assert.Equal("Human", ((SpeciesRow)grid.SelectedItem!).Id);
+            Assert.Equal("Human", tiles.SelectedKey);
 
             // Changed from another tab, as the inspector or Random would.
             window.ShowTab(EditorTab.Messages);
@@ -90,14 +90,14 @@ public class LoadingTests
             window.ShowSpeciesPicker();
             Dispatcher.UIThread.RunJobs();
 
-            Assert.Equal("Lizard", ((SpeciesRow)grid.SelectedItem!).Id);
+            Assert.Equal("Lizard", tiles.SelectedKey);
 
             // A row the user picked stays picked when something else about the character changes.
-            grid.SelectedItem = ((IEnumerable<SpeciesRow>)grid.ItemsSource!).First(r => r.Id == "Human");
+            tiles.TileFor("Human")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
             edit = s => s.Edit(f => f.Name = "Test Person Two");
             typeof(MainWindow).GetMethod("Apply", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(window, [edit, false]);
             Dispatcher.UIThread.RunJobs();
-            Assert.Equal("Human", ((SpeciesRow)grid.SelectedItem!).Id);
+            Assert.Equal("Human", tiles.SelectedKey);
             window.Close();
         }, ct);
     }

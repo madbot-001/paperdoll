@@ -225,11 +225,9 @@ public class ColorSlidersTests
     });
 
     [Fact]
-    public Task The_marking_colour_pop_up_holds_the_same_sliders() => OnWindow(TestForks.A, (window, _) =>
+    public Task The_marking_colour_pop_up_holds_the_same_sliders() => OnWindow(TestForks.D, (window, _) =>
     {
-        TabTests.Apply(window, s => s.AddMarking("Torso", "Chest", "Scar"));
-        window.ShowPart("Torso/Chest/0");
-        Dispatcher.UIThread.RunJobs();
+        OnHairColour(window);
 
         var swatch = TabTests.InPage<Button>(window).First(b => b.Flyout != null);
         var flyout = (Flyout)swatch.Flyout!;
@@ -319,12 +317,9 @@ public class ColorSlidersTests
     }, 900, 600);
 
     [Fact]
-    public Task A_grey_marking_colour_keeps_its_hue_after_the_pop_up_closes() => OnWindow(TestForks.A, (window, editor) =>
+    public Task A_grey_marking_colour_keeps_its_hue_after_the_pop_up_closes() => OnWindow(TestForks.D, (window, editor) =>
     {
-        TabTests.Apply(window, s => s.AddMarking("Torso", "Chest", "Scar"));
-        TabTests.Apply(window, s => s.SetMarkingColor("Torso", "Chest", 0, 0, Rgba.Parse("#336699")));
-        window.ShowPart("Torso/Chest/0");
-        Dispatcher.UIThread.RunJobs();
+        OnHairColour(window);
 
         ColorSliders Open(out Flyout flyout)
         {
@@ -340,7 +335,7 @@ public class ColorSlidersTests
         Dispatcher.UIThread.RunJobs();
         flyout.Hide();
         Dispatcher.UIThread.RunJobs();
-        Assert.Equal(Rgba.Parse("#000000"), editor.Look!.Markings["Torso"]["Chest"][0].Colors[0]);
+        Assert.Equal(Rgba.Parse("#000000"), editor.Look!.Markings["Hair"]["Hair"][0].Colors[0]);
 
         sliders = Open(out flyout);
         Assert.Equal(["210", "67", "0"], Numbers(sliders));
@@ -361,28 +356,29 @@ public class ColorSlidersTests
         Dispatcher.UIThread.RunJobs();
     }
 
-    private static void OnMarkingColour(MainWindow window)
+    // The hair colour on the Appearance page has the pop-up; the marking page has its sliders in place.
+    private static void OnHairColour(MainWindow window)
     {
-        TabTests.Apply(window, s => s.AddMarking("Torso", "Chest", "Scar"));
-        TabTests.Apply(window, s => s.SetMarkingColor("Torso", "Chest", 0, 0, Rgba.Parse("#336699")));
-        window.ShowPart("Torso/Chest/0");
+        TabTests.Apply(window, s => s.AddMarking("Hair", "Hair", "HairShort"));
+        TabTests.Apply(window, s => s.SetMarkingColor("Hair", "Hair", 0, 0, Rgba.Parse("#336699")));
+        window.ShowTab(EditorTab.Appearance);
         Dispatcher.UIThread.RunJobs();
     }
 
     [Fact]
-    public Task A_number_typed_in_the_pop_up_is_applied_when_it_is_hidden() => OnWindow(TestForks.A, (window, editor) =>
+    public Task A_number_typed_in_the_pop_up_is_applied_when_it_is_hidden() => OnWindow(TestForks.D, (window, editor) =>
     {
-        OnMarkingColour(window);
+        OnHairColour(window);
 
         TypeHueInPopUpAndClose(window, (flyout, _) => flyout.Hide());
 
-        Assert.Equal(Rgba.Parse("#329932"), editor.Look!.Markings["Torso"]["Chest"][0].Colors[0]);
+        Assert.Equal(Rgba.Parse("#329932"), editor.Look!.Markings["Hair"]["Hair"][0].Colors[0]);
     });
 
     [Fact]
-    public Task A_number_typed_in_the_pop_up_is_applied_when_a_click_elsewhere_closes_it() => OnWindow(TestForks.A, (window, editor) =>
+    public Task A_number_typed_in_the_pop_up_is_applied_when_a_click_elsewhere_closes_it() => OnWindow(TestForks.D, (window, editor) =>
     {
-        OnMarkingColour(window);
+        OnHairColour(window);
 
         TypeHueInPopUpAndClose(window, (_, _) =>
         {
@@ -390,7 +386,7 @@ public class ColorSlidersTests
             TabTests.Click(window, title);
         });
 
-        Assert.Equal(Rgba.Parse("#329932"), editor.Look!.Markings["Torso"]["Chest"][0].Colors[0]);
+        Assert.Equal(Rgba.Parse("#329932"), editor.Look!.Markings["Hair"]["Hair"][0].Colors[0]);
     });
 
     [Fact]
