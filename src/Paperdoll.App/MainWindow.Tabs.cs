@@ -123,7 +123,8 @@ public partial class MainWindow
         {
             EditorTab.Appearance when _picking => SpeciesPanel,
             EditorTab.Jobs => JobsPanel,
-            EditorTab.Traits => TraitsPanel,
+            // A category page lists its own traits with their notes: the all-traits table under it would show them twice.
+            EditorTab.Traits when _selected.Kind != NodeKind.TraitCategory => TraitsPanel,
             EditorTab.Markings => MarkingsPanel,
             EditorTab.Loadout when _selected.Kind == NodeKind.Outfit => OutfitPanel,
             EditorTab.Wardrobe when _selected.Group != null => WardrobePanel,

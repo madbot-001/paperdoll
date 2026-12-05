@@ -130,7 +130,7 @@ public partial class MainWindow
         if (_tab == EditorTab.Wardrobe)
         {
             foreach (var slot in WardrobeSlots())
-                Explorer.Items.Add(Item(new Node(NodeKind.WardrobeSlot, Group: slot), HeaderFor(WardrobeSlotName(slot), WornIn(slot)), false, items));
+                Explorer.Items.Add(Item(new Node(NodeKind.WardrobeSlot, Group: slot), WardrobeSideRow(slot), false, items));
         }
 
         var traitCatalog = session.Content.Traits;

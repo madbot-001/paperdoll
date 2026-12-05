@@ -208,6 +208,7 @@ public partial class MainWindow
         // Marked like an unsaved file: the preview is not what the game would show.
         if (_tabButtons.TryGetValue(EditorTab.Wardrobe, out var wardrobe))
             wardrobe.Content = _session!.HasDressUp ? "Wardrobe *" : "Wardrobe";
+        ShowWardrobeCount();
         // The species table shows the fork's species, which no edit changes.
         foreach (var tab in Enum.GetValues<EditorTab>().Where(t => t != EditorTab.Appearance))
             _staleTabs.Add(tab);

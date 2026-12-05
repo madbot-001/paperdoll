@@ -168,6 +168,17 @@
     <Setter Property="BorderBrush" Value="{StaticResource HoverLineBrush}" />
   </Style>
 
+  <!-- A notice that stays on its page: amber on the warning ground, ruled on the left and below. -->
+  <Style Selector="Border.banner">
+    <Setter Property="Background" Value="{StaticResource WarningBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource AmberBrush}" />
+    <Setter Property="BorderThickness" Value="3,0,0,1" />
+    <Setter Property="Padding" Value="8,5" />
+  </Style>
+  <Style Selector="Button.tool.overridden">
+    <Setter Property="Foreground" Value="#F5D07A" />
+  </Style>
+
   <!-- The priority buttons inside a row of the Jobs table; the one that is set takes its priority's colours. -->
   <Style Selector="Button.prio">
     <Setter Property="Padding" Value="0" />
