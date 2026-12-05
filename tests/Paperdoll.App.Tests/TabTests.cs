@@ -485,7 +485,7 @@ public class TabTests
         window.ShowSpeciesPicker();
         Assert.True(window.PickingSpecies);
 
-        var species = Find<StackPanel>(window, "Breadcrumbs").Children.OfType<Button>().First(b => (string?)b.Content == editor.DisplayName(editor.Content!.Characters.Species["Human"]));
+        var species = Find<WrapPanel>(window, "Breadcrumbs").Children.OfType<Button>().First(b => (string?)b.Content == editor.DisplayName(editor.Content!.Characters.Species["Human"]));
         species.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         Dispatcher.UIThread.RunJobs();
 

@@ -19,6 +19,16 @@ public partial class MainWindow
         JobFilter.TextChanged += (_, _) => FilterJobs();
         TraitFilter.TextChanged += (_, _) => FilterTraits();
         WardrobeFilter.TextChanged += (_, _) => FilterWardrobe();
+        // These hints are cut with an ellipsis when the bar is narrow; their tip says all of it.
+        foreach (var hint in new[] { MarkingScope, TraitTotals, WardrobeCount })
+        {
+            var block = hint;
+            block.PropertyChanged += (_, e) =>
+            {
+                if (e.Property == TextBlock.TextProperty)
+                    ToolTip.SetTip(block, string.IsNullOrEmpty(block.Text) ? null : block.Text);
+            };
+        }
         // The id of each item, on hovering its row.
         WardrobeGrid.LoadingRow += (_, e) => ToolTip.SetTip(e.Row, (e.Row.DataContext as WardrobeRow)?.Id is { Length: > 0 } id ? id : null);
 

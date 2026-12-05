@@ -250,13 +250,7 @@
     <Setter Property="Foreground" Value="White" />
   </Style>
 
-  <!-- Breadcrumb above the preview -->
-  <Style Selector="Border.crumbs">
-    <Setter Property="Background" Value="{StaticResource FieldBrush}" />
-    <Setter Property="BorderBrush" Value="{StaticResource SoftLineBrush}" />
-    <Setter Property="BorderThickness" Value="0,0,0,1" />
-    <Setter Property="Padding" Value="4,2" />
-  </Style>
+  <!-- Breadcrumb in the page caption -->
   <Style Selector="Button.crumb">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderBrush" Value="Transparent" />
@@ -355,6 +349,13 @@
   <Style Selector="RadioButton.tab:checked /template/ Border#tab">
     <Setter Property="Background" Value="{StaticResource FieldBrush}" />
     <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
+  </Style>
+  <!-- On a wrapped strip the open tab sits above another row, so it is closed on every side. -->
+  <Style Selector="RadioButton.tab.wrapped /template/ Border#tab">
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="RadioButton.tab.wrapped:checked /template/ Border#tab">
+    <Setter Property="BorderBrush" Value="{StaticResource SelectBrush}" />
   </Style>
   <Style Selector="RadioButton.tab:checked /template/ ContentPresenter">
     <Setter Property="Foreground" Value="{StaticResource TextBrush}" />

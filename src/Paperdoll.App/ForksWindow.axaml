@@ -7,8 +7,8 @@
         Width="840" Height="440" CanResize="True" WindowStartupLocation="CenterOwner">
   <DockPanel Margin="8">
     <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Margin="0,0,0,6"
-               Text="Download only the forks you want; each needs about 10 to 30 MB, and files forks share are kept once. Or read a fork from a copy or git clone of the game on this computer with From folder..., or copy one the SS14 launcher has downloaded with From launcher...: nothing is downloaded, and neither is ever changed. A few forks Paperdoll has not been checked against cannot be edited yet." />
-    <StackPanel DockPanel.Dock="Right" Spacing="5" Margin="8,0,0,0" Width="108">
+               Text="Download the forks you want (10 to 30 MB each), or read one from a game folder or the SS14 launcher on this computer; those are never changed. A few forks cannot be edited yet." />
+    <StackPanel DockPanel.Dock="Right" Spacing="5" Margin="8,0,0,0" Width="126">
       <Button Name="OpenButton" Content="Open" Click="OnOpenFork" HorizontalAlignment="Stretch" />
       <Button Name="UpdateButton" Content="Update" Click="OnUpdateFork" HorizontalAlignment="Stretch" />
       <Button Name="RemoveButton" Content="Remove" Click="OnRemoveFork" HorizontalAlignment="Stretch" />
@@ -29,11 +29,11 @@
     <Border Classes="pane">
     <DataGrid Name="ForkGrid" IsReadOnly="True" SelectionMode="Single" SelectionChanged="OnSelection" x:DataType="app:ForkRow">
       <DataGrid.Columns>
-        <DataGridTextColumn Header="Fork" Binding="{Binding Name}" Width="170" />
-        <DataGridTextColumn Header="Model" Binding="{Binding Model}" Width="60" />
-        <DataGridTextColumn Header="Editable" Binding="{Binding Editable}" Width="64" />
-        <DataGridTextColumn Header="Source" Binding="{Binding Source}" Width="78" />
-        <DataGridTextColumn Header="Version" Binding="{Binding Commit}" Width="118" />
+        <DataGridTextColumn Header="Fork" Binding="{Binding Name}" Width="150" />
+        <DataGridTextColumn Header="Model" Binding="{Binding Model}" Width="52" />
+        <DataGridTextColumn Header="Editable" Binding="{Binding Editable}" Width="62" />
+        <DataGridTextColumn Header="Source" Binding="{Binding Source}" Width="70" />
+        <DataGridTextColumn Header="Version" Binding="{Binding Commit}" Width="100" />
         <DataGridTextColumn Binding="{Binding LastPlayed}" Width="80">
           <DataGridTextColumn.Header>
             <TextBlock Text="Last played"

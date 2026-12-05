@@ -59,15 +59,16 @@
     </Border>
 
     <Border Classes="statusbar" DockPanel.Dock="Bottom">
-      <StackPanel Orientation="Horizontal">
-        <Button Name="CancelButton" Classes="small" Content="Cancel" IsVisible="False" Click="OnCancelLoad" Margin="0,0,6,0"
+      <!-- The message takes what the rest leaves and is cut with an ellipsis; its tip holds all of it. -->
+      <DockPanel>
+        <Button DockPanel.Dock="Left" Name="CancelButton" Classes="small" Content="Cancel" IsVisible="False" Click="OnCancelLoad" Margin="0,0,6,0"
                 ToolTip.Tip="Stop the download; the fork stays as it was" />
-        <TextBlock Name="StatusFork" />
-        <Rectangle />
-        <TextBlock Name="StatusCounts" />
-        <Rectangle />
-        <TextBlock Name="StatusText" Text="Starting" />
-      </StackPanel>
+        <TextBlock DockPanel.Dock="Left" Name="StatusFork" />
+        <Rectangle DockPanel.Dock="Left" />
+        <TextBlock DockPanel.Dock="Left" Name="StatusCounts" />
+        <Rectangle DockPanel.Dock="Left" />
+        <TextBlock Name="StatusText" Text="Starting" TextTrimming="CharacterEllipsis" />
+      </DockPanel>
     </Border>
 
     <Grid Name="Workspace" ColumnDefinitions="340,5,*" Margin="5,5,5,4">
@@ -103,9 +104,6 @@
               <TextBlock Name="FloorNote" Classes="hint" FontSize="11" MaxWidth="320" TextWrapping="Wrap" IsVisible="False" />
             </WrapPanel>
           </Border>
-          <Border Classes="crumbs" DockPanel.Dock="Top">
-            <StackPanel Name="Breadcrumbs" Orientation="Horizontal" />
-          </Border>
           <Border DockPanel.Dock="Bottom" Background="#16191D" Padding="6,6,6,5">
             <StackPanel Name="FacingStrip" Orientation="Horizontal" HorizontalAlignment="Center" />
           </Border>
@@ -130,9 +128,15 @@
             <!-- Page: the selected part. -->
             <Border Name="PagePane" Classes="pane" Grid.Row="0">
               <DockPanel>
-                <Border Classes="caption" DockPanel.Dock="Top"><TextBlock Classes="title" Name="InspectorTitle" Text="Appearance" /></Border>
+                <!-- The page's name, and the path to it, which wraps rather than running off the edge. -->
+                <Border Classes="caption" DockPanel.Dock="Top" Height="NaN" MinHeight="22">
+                  <DockPanel>
+                    <TextBlock DockPanel.Dock="Left" Classes="title" Name="InspectorTitle" Text="Appearance" Margin="0,0,10,0" />
+                    <WrapPanel Name="Breadcrumbs" VerticalAlignment="Center" />
+                  </DockPanel>
+                </Border>
                 <ScrollViewer Name="PageHost" HorizontalScrollBarVisibility="Disabled">
-                  <Grid Name="Inspector" ColumnDefinitions="110,*" />
+                  <Grid Name="Inspector" ColumnDefinitions="140,*" />
                 </ScrollViewer>
               </DockPanel>
             </Border>
@@ -148,7 +152,13 @@
                         <Button Classes="small" Name="UseSpeciesButton" Content="Use this species" Click="OnUseSpecies" />
                         <Button Classes="small" Name="SpeciesBackButton" Content="Back" Click="OnSpeciesBack" />
                       </StackPanel>
-                      <TextBox Name="SpeciesFilter" Width="200" HorizontalAlignment="Left" PlaceholderText="Filter species" MinHeight="20" />
+                      <Grid>
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="*" MinWidth="110" MaxWidth="200" />
+                          <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox Name="SpeciesFilter" PlaceholderText="Filter species" MinHeight="20" />
+                      </Grid>
                     </DockPanel>
                   </Border>
                   <DataGrid Name="SpeciesGrid" IsReadOnly="True" SelectionMode="Single" x:DataType="app:SpeciesRow"
@@ -176,10 +186,14 @@
                   <Border Classes="filterbar" DockPanel.Dock="Top">
                     <DockPanel>
                       <Button DockPanel.Dock="Right" Classes="small" Name="AddMarkingButton" Content="Add to layer" Click="OnAddMarking" />
-                      <StackPanel Orientation="Horizontal" Spacing="8" ClipToBounds="True">
-                        <TextBox Name="MarkingFilter" Width="200" PlaceholderText="Filter markings" MinHeight="20" />
-                        <TextBlock Name="MarkingScope" Classes="hint" />
-                      </StackPanel>
+                      <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="*" MinWidth="110" MaxWidth="200" />
+                          <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox Name="MarkingFilter" PlaceholderText="Filter markings" MinHeight="20" />
+                        <TextBlock Grid.Column="1" Name="MarkingScope" Classes="hint" TextTrimming="CharacterEllipsis" />
+                      </Grid>
                     </DockPanel>
                   </Border>
                   <DataGrid Name="MarkingGrid" IsReadOnly="True" SelectionMode="Single" x:DataType="app:MarkingRow"
@@ -214,7 +228,13 @@
                         <Button Classes="small" Content="Never" Click="OnSetPriority" Tag="Never" />
                         <Button Classes="small" Content="Show in preview" Click="OnPreviewJob" Margin="8,0,0,0" />
                       </StackPanel>
-                      <TextBox Name="JobFilter" Width="200" HorizontalAlignment="Left" PlaceholderText="Filter jobs" MinHeight="20" />
+                      <Grid>
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="*" MinWidth="110" MaxWidth="200" />
+                          <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox Name="JobFilter" PlaceholderText="Filter jobs" MinHeight="20" />
+                      </Grid>
                     </DockPanel>
                   </Border>
                   <DataGrid Name="JobGrid" IsReadOnly="True" SelectionMode="Single" x:DataType="app:JobRow" DoubleTapped="OnJobDoubleTapped">
@@ -229,10 +249,14 @@
                 </DockPanel>
                 <DockPanel Name="WardrobePanel">
                   <Border Classes="filterbar" DockPanel.Dock="Top">
-                    <StackPanel Orientation="Horizontal" Spacing="8" ClipToBounds="True">
-                      <TextBox Name="WardrobeFilter" Width="200" PlaceholderText="Search items" MinHeight="20" />
-                      <TextBlock Name="WardrobeCount" Classes="hint" VerticalAlignment="Center" />
-                    </StackPanel>
+                    <Grid ColumnSpacing="8">
+                      <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="*" MinWidth="110" MaxWidth="200" />
+                          <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                      <TextBox Name="WardrobeFilter" PlaceholderText="Search items" MinHeight="20" />
+                      <TextBlock Grid.Column="1" Name="WardrobeCount" Classes="hint" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    </Grid>
                   </Border>
                   <DataGrid Name="WardrobeGrid" IsReadOnly="True" SelectionMode="Single" x:DataType="app:WardrobeRow" SelectionChanged="OnWardrobePicked">
                     <DataGrid.Columns>
@@ -244,7 +268,7 @@
                 </DockPanel>
                 <DockPanel Name="OutfitPanel">
                   <Border Classes="filterbar" DockPanel.Dock="Top">
-                    <TextBlock Name="OutfitSummary" Classes="hint" VerticalAlignment="Center" />
+                    <TextBlock Name="OutfitSummary" Classes="hint" VerticalAlignment="Center" TextWrapping="Wrap" />
                   </Border>
                   <DataGrid Name="GearGrid" IsReadOnly="True" SelectionMode="Single" x:DataType="app:GearRow" DoubleTapped="OnGearDoubleTapped">
                     <DataGrid.Columns>
@@ -259,10 +283,14 @@
                   <Border Classes="filterbar" DockPanel.Dock="Top">
                     <DockPanel>
                       <Button DockPanel.Dock="Right" Classes="small" Content="Pick / remove" Click="OnToggleTrait" />
-                      <StackPanel Orientation="Horizontal" Spacing="8" ClipToBounds="True">
-                        <TextBox Name="TraitFilter" Width="200" PlaceholderText="Filter traits" MinHeight="20" />
-                        <TextBlock Name="TraitTotals" Classes="hint" />
-                      </StackPanel>
+                      <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="*" MinWidth="110" MaxWidth="200" />
+                          <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox Name="TraitFilter" PlaceholderText="Filter traits" MinHeight="20" />
+                        <TextBlock Grid.Column="1" Name="TraitTotals" Classes="hint" TextTrimming="CharacterEllipsis" />
+                      </Grid>
                     </DockPanel>
                   </Border>
                   <DataGrid Name="TraitGrid" IsReadOnly="True" SelectionMode="Single" x:DataType="app:TraitRow" DoubleTapped="OnTraitDoubleTapped">

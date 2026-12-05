@@ -29,20 +29,23 @@ public sealed class TabStripPanel : Panel
                 child.Measure(Size.Infinity);
         }
 
-        var (_, size) = Place(availableSize.Width);
+        var (_, size, wrapped) = Place(availableSize.Width);
+        // A tab open at the bottom would float above the next row, so wrapped tabs are boxed in.
+        foreach (var child in Children)
+            child.Classes.Set("wrapped", wrapped);
         return size;
     }
 
     protected override Size ArrangeOverride(Size finalSize)
     {
-        var (placed, size) = Place(finalSize.Width);
+        var (placed, size, _) = Place(finalSize.Width);
         foreach (var (child, origin) in placed)
             child.Arrange(new Rect(origin, child.DesiredSize));
         return new Size(finalSize.Width, Math.Max(size.Height, finalSize.Height));
     }
 
-    /// <summary>Positions of the visible children in a strip of this width, and the size they need.</summary>
-    private (List<(Control Child, Point Origin)> Placed, Size Size) Place(double width)
+    /// <summary>Positions of the visible children in a strip of this width, the size they need, and whether they wrap.</summary>
+    private (List<(Control Child, Point Origin)> Placed, Size Size, bool Wrapped) Place(double width)
     {
         var visible = Children.Where(c => c.IsVisible).ToList();
         var placed = new List<(Control, Point)>();
@@ -65,7 +68,7 @@ public sealed class TabStripPanel : Panel
                 right -= child.DesiredSize.Width;
                 placed.Add((child, new Point(right, 0)));
             }
-            return (placed, new Size(total, height));
+            return (placed, new Size(total, height), false);
         }
 
         double x = 0, y = 0, rowHeight = 0, widest = 0;
@@ -83,6 +86,6 @@ public sealed class TabStripPanel : Panel
             widest = Math.Max(widest, x);
             rowHeight = Math.Max(rowHeight, child.DesiredSize.Height);
         }
-        return (placed, new Size(widest, y + rowHeight));
+        return (placed, new Size(widest, y + rowHeight), y > 0);
     }
 }

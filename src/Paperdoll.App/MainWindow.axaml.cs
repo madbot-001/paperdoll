@@ -346,6 +346,7 @@ public partial class MainWindow : Window
     private void SetStatus(string text)
     {
         StatusText.Text = text;
+        ToolTip.SetTip(StatusText, text);
         _splash?.SetStatus(text);
     }
 
