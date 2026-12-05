@@ -69,6 +69,16 @@ public class ScreenshotTests
             // PAPERDOLL_SCREENSHOT_PICKER=1 opens the species picker.
             if (Environment.GetEnvironmentVariable("PAPERDOLL_SCREENSHOT_PICKER") == "1")
                 window.ShowSpeciesPicker();
+            // PAPERDOLL_SCREENSHOT_TRY=<species id> clicks that species' tile in the picker.
+            if (Environment.GetEnvironmentVariable("PAPERDOLL_SCREENSHOT_TRY") is { } tried)
+            {
+                Dispatcher.UIThread.RunJobs();
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+                Dispatcher.UIThread.RunJobs();
+                var tiles = Avalonia.Controls.ControlExtensions.FindControl<Paperdoll.App.Controls.TileGrid>(window, "SpeciesTiles")!;
+                tiles.TileFor(tried)!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+                Dispatcher.UIThread.RunJobs();
+            }
             // PAPERDOLL_SCREENSHOT_ZOOM sets the preview's zoom ("3x").
             if (Environment.GetEnvironmentVariable("PAPERDOLL_SCREENSHOT_ZOOM") is { } zoom)
                 Avalonia.Controls.ControlExtensions.FindControl<Avalonia.Controls.ComboBox>(window, "ZoomBox")!.SelectedItem = zoom;

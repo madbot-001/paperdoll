@@ -34,6 +34,7 @@ public partial class MainWindow
         SpeciesTiles.Build = BuildSpeciesTile;
         SpeciesTiles.NameOf = key => _speciesShown.FirstOrDefault(r => r.Id == key)?.Name ?? key;
         // A click chooses (the table's row follows); a double click uses it, as in the table.
+        SpeciesTiles.ActivateOnEnter = true;
         SpeciesTiles.Clicked += key => ChooseSpecies(key);
         SpeciesTiles.Activated += key =>
         {
@@ -61,6 +62,21 @@ public partial class MainWindow
         return true;
     }
 
+    // While the species are being chosen from, the preview shows the character as the one chosen;
+    // nothing is changed until it is used. Leaving the choice puts the character's own back.
+    private void ShowTrialSpecies()
+    {
+        if (_session?.Look == null)
+            return;
+        var wanted = _picking && ChosenSpecies() is { } row && row.Id != _session.Look.Species ? row.Id : null;
+        if (wanted == _session.TrialSpecies)
+            return;
+        _session.TrySpecies(wanted);
+        RefreshPreview();
+        SetStatus(wanted != null ? $"Previewing as {ChosenSpecies()!.Name}. Nothing is changed until you use it."
+            : "The character is shown as its own species again.");
+    }
+
     private void OnSpeciesView(object? sender, Avalonia.Interactivity.RoutedEventArgs e) =>
         SetSpeciesView(grid: (sender as Button)?.Tag as string != "List");
 
@@ -83,6 +99,7 @@ public partial class MainWindow
     // The button says which species it takes, and the tile chosen follows the row.
     private void ShowSpeciesChoice()
     {
+        ShowTrialSpecies();
         var row = ChosenSpecies();
         UseSpeciesButton.IsEnabled = row != null;
         UseSpeciesButton.Content = row != null ? $"Use {row.Name}" : "Use this species";

@@ -117,6 +117,7 @@ public partial class MainWindow
         // Choosing a species belongs to Appearance; leaving it ends the choice.
         if (_tab != EditorTab.Appearance)
             _picking = false;
+        ShowTrialSpecies();
         if (_tabButtons.TryGetValue(_tab, out var button))
             button.IsChecked = true;
 

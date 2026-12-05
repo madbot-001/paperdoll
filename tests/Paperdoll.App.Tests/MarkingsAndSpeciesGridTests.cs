@@ -612,4 +612,100 @@ public class MarkingsAndSpeciesGridTests
         Assert.Equal("Human", Find<TileGrid>(window, "SpeciesTiles").SelectedKey);
         return Task.CompletedTask;
     });
+
+    private static bool Dirty(MainWindow window) =>
+        (bool)typeof(MainWindow).GetField("_dirty", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(window)!;
+
+    [Fact]
+    public Task Choosing_a_species_previews_it_without_changing_the_character() => OnP((window, editor) =>
+    {
+        window.ShowSpeciesPicker();
+        Settle(window);
+        var file = editor.Export();
+        Assert.Null(editor.TrialSpecies);
+
+        ClickButton(Tile(window, "SpeciesTiles", "Lizard"));
+
+        // The preview shows a Lizard; the character, its file, undo and the working copy are as they were.
+        Assert.Equal("Lizard", editor.TrialSpecies);
+        Assert.Equal("Human", editor.Look!.Species);
+        Assert.Equal(file, editor.Export());
+        Assert.False(editor.CanUndo);
+        Assert.False(Dirty(window));
+        Assert.Contains("Previewing as", Find<TextBlock>(window, "StatusText").Text);
+
+        // The character's own species shown again is no preview.
+        ClickButton(Tile(window, "SpeciesTiles", "Human"));
+        Assert.Null(editor.TrialSpecies);
+
+        // The table's rows preview too.
+        ClickButton(Find<Button>(window, "SpeciesListButton"));
+        var table = Find<DataGrid>(window, "SpeciesGrid");
+        table.SelectedItem = ((IEnumerable<SpeciesRow>)table.ItemsSource!).First(r => r.Id == "Lizard");
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("Lizard", editor.TrialSpecies);
+        Assert.False(editor.CanUndo);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task Leaving_the_species_choice_puts_the_characters_own_species_back_in_the_preview() => OnP((window, editor) =>
+    {
+        window.ShowSpeciesPicker();
+        Settle(window);
+        ClickButton(Tile(window, "SpeciesTiles", "Lizard"));
+        Assert.Equal("Lizard", editor.TrialSpecies);
+
+        ClickButton(Find<Button>(window, "SpeciesBackButton"));
+        Assert.False(window.PickingSpecies);
+        Assert.Null(editor.TrialSpecies);
+        Assert.Equal("Human", editor.Look!.Species);
+        Assert.False(editor.CanUndo);
+
+        // Another tab ends it as well.
+        window.ShowSpeciesPicker();
+        Settle(window);
+        ClickButton(Tile(window, "SpeciesTiles", "Lizard"));
+        Assert.Equal("Lizard", editor.TrialSpecies);
+        window.ShowTab(Jobs);
+        Assert.Null(editor.TrialSpecies);
+        Assert.False(editor.CanUndo);
+        Assert.False(Dirty(window));
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task Using_the_previewed_species_changes_the_character_in_one_undo_step() => OnP((window, editor) =>
+    {
+        window.ShowSpeciesPicker();
+        Settle(window);
+        ClickButton(Tile(window, "SpeciesTiles", "Lizard"));
+
+        ClickButton(Find<Button>(window, "UseSpeciesButton"));
+
+        Assert.Null(editor.TrialSpecies);
+        Assert.Equal("Lizard", editor.Look!.Species);
+        Assert.True(editor.CanUndo);
+        editor.Undo();
+        Assert.Equal("Human", editor.Look.Species);
+        Assert.False(editor.CanUndo);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task Enter_on_a_species_tile_uses_it_as_a_double_click_does() => OnP((window, editor) =>
+    {
+        window.ShowSpeciesPicker();
+        Settle(window);
+        var lizard = Tile(window, "SpeciesTiles", "Lizard");
+        lizard.Focus();
+        Dispatcher.UIThread.RunJobs();
+
+        window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "\r");
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(window.PickingSpecies);
+        Assert.Equal("Lizard", editor.Look!.Species);
+        return Task.CompletedTask;
+    });
 }

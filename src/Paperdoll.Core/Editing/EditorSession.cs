@@ -59,7 +59,14 @@ public sealed partial class EditorSession : IAsyncDisposable
     public PaperdollRenderer? Renderer { get; private set; }
 
     public CharacterFile? File { get; private set; }
-    public CharacterLook? Look { get; private set; }
+    public CharacterLook? Look
+    {
+        get => _look;
+        // Whatever changes the look (an edit, undo, a new file), a species tried on is out of date.
+        private set => (_look, _trial) = (value, null);
+    }
+
+    private CharacterLook? _look;
 
     /// <summary>What the rules changed on the last edit, open or new character.</summary>
     public IReadOnlyList<RuleFix> LastFixes { get; private set; } = [];
@@ -690,6 +697,8 @@ public sealed partial class EditorSession : IAsyncDisposable
         // A job's own body, such as a borg, is drawn at its sprite's size.
         if (PreviewEntity() != null)
             return (1, 1);
+        if (TrialMember() is { } trial)
+            return CastScale(trial);
         var species = RequireContent().Characters.Species[Look!.Species];
         return CharacterSize.SpriteScale(Fork!, species, RequireFile());
     }
@@ -1076,7 +1085,9 @@ public sealed partial class EditorSession : IAsyncDisposable
         ShowClothes && DressedJob() is { } job && RequireContent().Outfits.Jobs.TryGetValue(job, out var info) ? info.PreviewEntity : null;
 
     public SKBitmap Render(Direction direction = Direction.South, double seconds = 0) =>
-        PreviewEntity() is { } entity ? Renderer!.RenderEntity(entity, direction, seconds) : Renderer!.Render(Look!, direction, Outfit(), seconds, OutfitTints());
+        PreviewEntity() is { } entity ? Renderer!.RenderEntity(entity, direction, seconds)
+        : TrialMember() is { } trial ? RenderTrial(trial, direction, seconds)
+        : Renderer!.Render(Look!, direction, Outfit(), seconds, OutfitTints());
 
     /// <summary>
     /// Worn items coloured by Euphoria's loadout tint, by slot: a chosen loadout with a colour that
@@ -1131,6 +1142,11 @@ public sealed partial class EditorSession : IAsyncDisposable
     {
         if (PreviewEntity() is { } entity)
             return Facings.Any(d => Renderer!.IsEntityAnimated(entity, d));
+        if (TrialMember() is { } trial)
+        {
+            var dressed = CastOutfit(trial);
+            return Facings.Any(d => Renderer!.IsAnimated(trial.Look, d, dressed));
+        }
         var outfit = Outfit();
         return Facings.Any(d => Renderer!.IsAnimated(Look!, d, outfit));
     }

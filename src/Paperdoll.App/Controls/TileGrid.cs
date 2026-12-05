@@ -10,7 +10,8 @@ namespace Paperdoll.App.Controls;
 /// <summary>
 /// A wrapped grid of tiles, each a button, of which only the ones in view are built, so a long
 /// list opens at once. One tile can be chosen; the arrow keys, Home, End and Page keys move
-/// between tiles, and Enter or Space clicks the tile that has the focus. Tiles are named by
+/// between tiles, and Enter or Space clicks the tile that has the focus (Enter double-clicks it
+/// where <see cref="ActivateOnEnter"/> is set). Tiles are named by
 /// keys: the owner builds what a tile shows from its key.
 /// </summary>
 public sealed class TileGrid : ScrollViewer
@@ -37,6 +38,21 @@ public sealed class TileGrid : ScrollViewer
         Content = _panel;
         // The tiles in view are the ones built: follow the scroll bar.
         ScrollChanged += (_, _) => _panel.Show(Offset.Y, Viewport.Height);
+        // A tile is a button, which takes Enter for a click before the key gets this far.
+        AddHandler(KeyDownEvent, OnEnter, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+    }
+
+    /// <summary>Whether Enter on a tile does what a double-click does, as well as choosing it.</summary>
+    public bool ActivateOnEnter { get; set; }
+
+    private void OnEnter(object? sender, KeyEventArgs e)
+    {
+        if (!ActivateOnEnter || e.Key != Key.Enter || e.KeyModifiers != KeyModifiers.None || FocusedKey() is not { } key)
+            return;
+        SelectedKey = key;
+        Clicked?.Invoke(key);
+        Activated?.Invoke(key);
+        e.Handled = true;
     }
 
     /// <summary>The width every tile is given.</summary>
