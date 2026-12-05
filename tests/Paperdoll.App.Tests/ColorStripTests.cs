@@ -97,10 +97,11 @@ public class ColorStripTests
     });
 
     [Fact]
-    public Task The_pop_up_has_the_same_strips_and_adds_only_the_colour_it_closes_on() => TabTests.OnWindow(TestForks.A, (window, editor) =>
+    public Task The_pop_up_has_the_same_strips_and_adds_only_the_colour_it_closes_on() => TabTests.OnWindow(TestForks.D, (window, editor) =>
     {
-        TabTests.Apply(window, s => s.AddMarking("Torso", "Chest", "Scar"));
-        window.ShowPart("Torso/Chest/0");
+        // The hair colour on the Appearance page has the pop-up; the marking page has its sliders in place.
+        TabTests.Apply(window, s => s.AddMarking("Hair", "Hair", "HairShort"));
+        window.ShowTab(EditorTab.Appearance);
         Dispatcher.UIThread.RunJobs();
 
         var swatch = TabTests.InPage<Button>(window).First(b => b.Flyout != null);
