@@ -13,14 +13,7 @@ Import button takes.
 sprite's `meta.json` there names its authors), and so is the picture.</sub>
 
 Species, markings, colours, loadouts and traits are read from each fork's own repository, so the
-choices match that fork. Wisden and Delta-V get the most attention, then upstream. Fork > Match
-a Server loads the exact version a server runs, read from its public info page, since servers
-often lag behind a fork's newest code.
-
-The preview can stand the character in a small lit room for its job, and the Wardrobe tab tries
-on any of the fork's clothing without changing the character. Picture... makes a picture of the
-character to save or copy.
-
+choices match that fork. 
 Paperdoll only downloads game data. Your characters stay on your computer: nothing is uploaded or
 shared, and it never reads other players' characters.
 
