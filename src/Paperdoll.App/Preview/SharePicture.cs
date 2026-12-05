@@ -186,4 +186,28 @@ public static class SharePicture
         using var data = picture.Encode(SKEncodedImageFormat.Png, 100);
         return data.ToArray();
     }
+
+    // The colours and lettering a group picture shares with this one.
+    internal static SKColor FrameColor => Frame;
+    internal static SKColor PlainColor => Plain;
+    internal static SKColor TitleInk => TitleColor;
+    internal static SKColor SubtitleInk => SubtitleColor;
+    internal static SKColor CreditInk => CreditColor;
+
+    internal static SKFont Font(float size) => new(Face, size) { Edging = SKFontEdging.Antialias };
+
+    /// <summary>
+    /// Words drawn as under a picture; <paramref name="edged"/> gives them the dark edge they get on
+    /// a transparent picture, so they read on light and dark pages alike.
+    /// </summary>
+    internal static void DrawWords(SKCanvas canvas, string text, float x, float baseline, SKTextAlign align, SKFont font, SKColor color, bool edged, int zoom)
+    {
+        if (edged)
+        {
+            using var edge = new SKPaint { Color = Frame, Style = SKPaintStyle.Stroke, StrokeWidth = Math.Max(2, zoom * 0.75f), StrokeJoin = SKStrokeJoin.Round, IsAntialias = true };
+            canvas.DrawText(text, x, baseline, align, font, edge);
+        }
+        using var paint = new SKPaint { Color = color, IsAntialias = true };
+        canvas.DrawText(text, x, baseline, align, font, paint);
+    }
 }

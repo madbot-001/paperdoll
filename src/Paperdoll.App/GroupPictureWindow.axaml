@@ -1,0 +1,83 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Paperdoll.App.GroupPictureWindow"
+        Icon="/Assets/icon.png"
+        Title="Group Picture"
+        Width="1040" Height="640" MinWidth="760" MinHeight="480" WindowStartupLocation="CenterOwner"
+        DragDrop.AllowDrop="True">
+  <DockPanel Margin="10">
+    <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+        <Button Content="Copy picture" Click="OnCopy" ToolTip.Tip="Copy the picture, to paste wherever you want to share it" />
+        <Button Content="Save as PNG..." Click="OnSave" />
+        <Button Content="Close" Width="80" Click="OnClose" IsCancel="True" />
+      </StackPanel>
+      <TextBlock Name="StatusText" Classes="hint" VerticalAlignment="Center" TextWrapping="Wrap" />
+    </DockPanel>
+    <ScrollViewer DockPanel.Dock="Left" Width="270" Margin="0,0,10,0" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Spacing="3" Margin="0,0,4,0">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4">
+            <Button Classes="small" Content="Add .yml..." Click="OnAdd" ToolTip.Tip="Add characters exported from the lobby; you can also drop .yml files on this window" />
+            <Button Name="DuplicateButton" Classes="small" Content="Duplicate" Click="OnDuplicate" ToolTip.Tip="Add the selected character again, to show it in another job or facing" />
+          </StackPanel>
+          <TextBlock Name="CastText" Classes="hint" Text="Cast" VerticalAlignment="Center" />
+        </DockPanel>
+        <ListBox Name="CastList" Height="130" SelectionChanged="OnCastSelected" />
+        <Grid ColumnDefinitions="64,*" RowDefinitions="Auto,Auto,Auto,Auto" Margin="0,2,0,0">
+          <TextBlock Classes="hint" Text="Name" VerticalAlignment="Center" />
+          <TextBox Name="NameBox" Grid.Column="1" TextChanged="OnNameChanged" ToolTip.Tip="The name under the character in the picture; the character's file is not changed" />
+          <TextBlock Grid.Row="1" Classes="hint" Text="Facing" VerticalAlignment="Center" />
+          <ComboBox Name="FacingBox" Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch" Margin="0,3,0,0" SelectionChanged="OnFacingChanged" />
+          <TextBlock Grid.Row="2" Classes="hint" Text="Job" VerticalAlignment="Center" />
+          <ComboBox Name="JobBox" Grid.Row="2" Grid.Column="1" HorizontalAlignment="Stretch" Margin="0,3,0,0" SelectionChanged="OnJobChanged" />
+          <DockPanel Grid.Row="3" Grid.Column="1" Margin="0,3,0,0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="3" VerticalAlignment="Center">
+              <Button Name="UpButton" Classes="small" Content="↑" Click="OnUp" ToolTip.Tip="Move to the left in the picture" />
+              <Button Name="DownButton" Classes="small" Content="↓" Click="OnDown" ToolTip.Tip="Move to the right in the picture" />
+              <Button Name="RemoveButton" Classes="small" Content="Remove" Click="OnRemove" ToolTip.Tip="Take out of the picture" />
+            </StackPanel>
+            <CheckBox Name="ClothesBox" Content="Clothes" IsCheckedChanged="OnClothesChanged" />
+          </DockPanel>
+        </Grid>
+        <TextBlock Name="WarningText" Classes="warning" TextWrapping="Wrap" IsVisible="False" />
+        <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,6" />
+        <TextBlock Classes="hint" Text="Layout" />
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <RadioButton Name="LineupButton" GroupName="layout" Content="Lineup" IsChecked="True" IsCheckedChanged="OnOptionChanged" />
+          <RadioButton Name="RoomButton" GroupName="layout" Content="Demo room" IsCheckedChanged="OnOptionChanged" IsVisible="False" />
+        </StackPanel>
+        <Grid ColumnDefinitions="64,*" RowDefinitions="Auto,Auto,Auto" Margin="0,2,0,0">
+          <TextBlock Classes="hint" Text="Spacing" VerticalAlignment="Center" />
+          <ComboBox Name="SpacingBox" Grid.Column="1" HorizontalAlignment="Stretch" SelectionChanged="OnSelectionChanged" />
+          <TextBlock Name="WrapText" Grid.Row="1" Classes="hint" Text="Row of" VerticalAlignment="Center" />
+          <ComboBox Name="WrapBox" Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch" Margin="0,3,0,0" SelectionChanged="OnSelectionChanged"
+                    ToolTip.Tip="How many characters stand in a row before the next row begins" />
+          <TextBlock Grid.Row="2" Classes="hint" Text="Size" VerticalAlignment="Center" />
+          <ComboBox Name="SizeBox" Grid.Row="2" Grid.Column="1" HorizontalAlignment="Stretch" Margin="0,3,0,0" SelectionChanged="OnSelectionChanged" />
+        </Grid>
+        <TextBlock Classes="hint" Text="Background" Margin="0,4,0,0" />
+        <RadioButton Name="FloorButton" GroupName="background" Content="Station floor" IsChecked="True" IsCheckedChanged="OnOptionChanged" />
+        <RadioButton Name="PlainButton" GroupName="background" Content="Flat colour" IsCheckedChanged="OnOptionChanged" />
+        <RadioButton Name="TransparentButton" GroupName="background" Content="Transparent" IsCheckedChanged="OnOptionChanged" />
+        <TextBlock Classes="hint" Text="Words" Margin="0,4,0,0" />
+        <TextBox Name="TitleBox" PlaceholderText="Title under the picture" TextChanged="OnTitleChanged" />
+        <CheckBox Name="NamesBox" Content="Names under the characters" IsCheckedChanged="OnOptionChanged"
+                  ToolTip.Tip="With tight spacing the names go in one line under the picture" />
+        <CheckBox Name="CreditBox" Content="Sprite credit" IsCheckedChanged="OnOptionChanged" />
+        <Button Classes="small" Content="Copy full credits" Click="OnCopyCredits" HorizontalAlignment="Left" Margin="0,4,0,0"
+                ToolTip.Tip="Every sprite in the picture with its licence and authors, to post along with it" />
+        <TextBlock Classes="hint" TextWrapping="Wrap" Margin="0,8,0,0"
+                   Text="Characters added here are only drawn: their files are not changed." />
+      </StackPanel>
+    </ScrollViewer>
+    <Border Classes="pane">
+      <DockPanel>
+        <TextBlock Name="SizeText" DockPanel.Dock="Bottom" Classes="hint" Margin="6,3" />
+        <!-- Shrunk to fit when bigger than the window; saved and copied at full size. -->
+        <Image Name="PictureImage" Stretch="Uniform" StretchDirection="DownOnly" RenderOptions.BitmapInterpolationMode="HighQuality"
+               HorizontalAlignment="Center" VerticalAlignment="Center" Margin="8" />
+      </DockPanel>
+    </Border>
+  </DockPanel>
+</Window>

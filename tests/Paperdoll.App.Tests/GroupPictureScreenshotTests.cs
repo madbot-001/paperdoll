@@ -1,0 +1,94 @@
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Threading;
+using Paperdoll.App.Preview;
+using Paperdoll.Core.Characters;
+using Paperdoll.Core.Editing;
+using Paperdoll.Core.Forks;
+
+namespace Paperdoll.App.Tests;
+
+public class GroupPictureScreenshotTests
+{
+    // Made-up characters: species, name and the job set to High.
+    private static readonly (string Species, string Name, string Job)[] Wanted =
+    [
+        ("Dwarf", "Bram Ironfoot", "Bartender"),
+        ("Felinid", "Cinder Vance", "Chef"),
+        ("Reptilian", "Sssal Vex", "SecurityOfficer"),
+        ("Moth", "Mothra Loom", "Botanist"),
+        ("Harpy", "Pippa Quill", "Musician"),
+        ("Vulpkanin", "Rusty Fenn", "Borg"),
+        ("Oni", "Kaito Brann", "Scientist"),
+    ];
+
+    /// <summary>
+    /// Opens the group picture window on a real fork with made-up characters of mixed species and
+    /// saves the window and the picture, for each layout. Set PAPERDOLL_GROUP_OUT to a folder and
+    /// PAPERDOLL_STORE to a download of the fork (PAPERDOLL_SCREENSHOT_FORK names it; Delta-V by default).
+    /// </summary>
+    [Fact]
+    public async Task Group_picture_screenshots()
+    {
+        var output = Environment.GetEnvironmentVariable("PAPERDOLL_GROUP_OUT");
+        Assert.SkipWhen(output == null, "Set PAPERDOLL_GROUP_OUT to a folder to take pictures of the group picture window.");
+        var ct = TestContext.Current.CancellationToken;
+        Directory.CreateDirectory(output!);
+
+        await using var editor = await EditorSession.OpenAsync(Environment.GetEnvironmentVariable("PAPERDOLL_STORE"), ct);
+        var fork = KnownForks.Find(Environment.GetEnvironmentVariable("PAPERDOLL_SCREENSHOT_FORK") ?? "deltav")
+            ?? throw new InvalidOperationException("PAPERDOLL_SCREENSHOT_FORK names no known fork.");
+        await editor.LoadForkAsync(fork, update: false, ct: ct);
+
+        // Each made-up character written to a file, as the lobby would export it, with a seeded look.
+        var folder = Path.Combine(output!, "characters");
+        Directory.CreateDirectory(folder);
+        var species = editor.Selectable().Select(s => s.Id).ToHashSet();
+        var files = new List<string>();
+        var seed = 7;
+        foreach (var (id, name, job) in Wanted.Where(w => species.Contains(w.Species)))
+        {
+            editor.NewCharacter(id);
+            editor.Randomize(RandomParts.Markings | RandomParts.Skin | RandomParts.Eyes | RandomParts.Sex | RandomParts.Size, new Random(seed++), 0.4f);
+            editor.Edit(f => f.Name = name);
+            editor.SetJobPriority(job, "High");
+            var path = Path.Combine(folder, name.Replace(' ', '_') + ".yml");
+            await File.WriteAllTextAsync(path, editor.Export(), ct);
+            files.Add(path);
+        }
+        // The open character: a human dressed as a passenger.
+        editor.NewCharacter("Human");
+        editor.Randomize(RandomParts.Markings | RandomParts.Skin | RandomParts.Eyes, new Random(1), 0.4f);
+        editor.Edit(f => f.Name = "Ada Open");
+        editor.PreviewJob = "Passenger";
+
+        await HeadlessApp.Session.Dispatch(async () =>
+        {
+            void Save(Window window, GroupPictureWindow group, string name)
+            {
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+                Dispatcher.UIThread.RunJobs();
+                window.CaptureRenderedFrame()!.Save(Path.Combine(output!, name + "-window.png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+                File.WriteAllBytes(Path.Combine(output!, name + ".png"), SharePicture.Png(group.Picture!));
+            }
+
+            foreach (var (name, options) in new[]
+            {
+                ("lineup", new GroupOptions()),
+                ("lineup-tight-clear", new GroupOptions(Spacing: GroupSpacing.Tight, WrapAfter: 4, Background: ShareBackground.Transparent)),
+            })
+            {
+                var window = new GroupPictureWindow(editor, editor.CastFromOpen(), options, _ => { }) { Width = 1040, Height = 640 };
+                window.Show();
+                Dispatcher.UIThread.RunJobs();
+                await window.AddPathsAsync(files);
+                window.FindControl<TextBox>("TitleBox")!.Text = "Night shift";
+                window.FindControl<ListBox>("CastList")!.SelectedIndex = 3;
+                Dispatcher.UIThread.RunJobs();
+                Save(window, window, name);
+                window.Close();
+            }
+            return true;
+        }, ct);
+    }
+}
