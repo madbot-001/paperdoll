@@ -78,7 +78,7 @@
         <TextBlock Classes="hint" Text="Words" Margin="0,4,0,0" />
         <TextBox Name="TitleBox" PlaceholderText="Title under the picture" TextChanged="OnTitleChanged" />
         <CheckBox Name="NamesBox" Content="Names under the characters" IsCheckedChanged="OnOptionChanged"
-                  ToolTip.Tip="With tight spacing the names go in one line under the picture" />
+                  ToolTip.Tip="With tight spacing, and in the demo room, the names go in a line under the picture, left to right" />
         <CheckBox Name="CreditBox" Content="Sprite credit" IsCheckedChanged="OnOptionChanged" />
         <Button Classes="small" Content="Copy full credits" Click="OnCopyCredits" HorizontalAlignment="Left" Margin="0,4,0,0"
                 ToolTip.Tip="Every sprite in the picture with its licence and authors, to post along with it" />
