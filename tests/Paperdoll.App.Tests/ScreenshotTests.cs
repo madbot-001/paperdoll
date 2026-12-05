@@ -64,6 +64,9 @@ public class ScreenshotTests
             if (part != null || tab != null)
                 window.ShowPart(part ?? "", tab);
             Dispatcher.UIThread.RunJobs();
+            // PAPERDOLL_SCREENSHOT_PICKER=1 opens the species picker.
+            if (Environment.GetEnvironmentVariable("PAPERDOLL_SCREENSHOT_PICKER") == "1")
+                window.ShowSpeciesPicker();
             // PAPERDOLL_SCREENSHOT_ZOOM sets the preview's zoom ("3x").
             if (Environment.GetEnvironmentVariable("PAPERDOLL_SCREENSHOT_ZOOM") is { } zoom)
                 Avalonia.Controls.ControlExtensions.FindControl<Avalonia.Controls.ComboBox>(window, "ZoomBox")!.SelectedItem = zoom;

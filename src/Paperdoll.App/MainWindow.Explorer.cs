@@ -163,36 +163,7 @@ public partial class MainWindow
         }
 
         if (_tab == EditorTab.Markings)
-        {
-            foreach (var organ in species.Organs.Where(o => o.MarkingGroup != null))
-            {
-                var layers = organ.MarkingLayers
-                    .Select(layer => (layer, applied: Applied(look, organ.Category, layer), limit: session.LayerLimit(organ, layer)))
-                    .Where(l => l.applied.Count > 0 || (l.limit != 0 && session.AvailableMarkings(organ, l.layer).Count > 0))
-                    .ToList();
-                if (layers.Count == 0)
-                    continue;
-
-                // Old-model categories spanning several layers share one limit, shown on the category.
-                var shared = session.SharesLimit(organ);
-                var sharedLimit = shared ? session.LayerLimit(organ, organ.MarkingLayers[0]) : null;
-                var organCount = sharedLimit is { } total ? $"{session.LimitCount(organ, organ.MarkingLayers[0])}/{total}" : null;
-                var organItem = Item(new Node(NodeKind.Organ, organ.Category), HeaderFor(Words(organ.Category), organCount), true, items);
-                foreach (var (layer, applied, limit) in layers)
-                {
-                    var count = limit is { } l && !shared ? $"{applied.Count}/{l}" : applied.Count.ToString();
-                    var layerItem = Item(new Node(NodeKind.Layer, organ.Category, layer), HeaderFor(Words(layer), count), applied.Count > 0, items);
-                    for (var i = 0; i < applied.Count; i++)
-                    {
-                        var markingItem = Item(new Node(NodeKind.Marking, organ.Category, layer, i),
-                            MarkingHeader(session.MarkingName(applied[i].Id), OwnColors(session, applied[i])), false, items);
-                        layerItem.Items.Add(markingItem);
-                    }
-                    organItem.Items.Add(layerItem);
-                }
-                Explorer.Items.Add(organItem);
-            }
-        }
+            BuildMarkingsList(session, look, species, items);
 
         KeepSelection();
     }
@@ -203,9 +174,10 @@ public partial class MainWindow
     {
         for (Node? node = _selected; node != null; node = node.Parent)
         {
-            if (_items.TryGetValue(node.Key, out var item))
+            var shown = Resolve(node);
+            if (_items.TryGetValue(shown.Key, out var item))
             {
-                _selected = _lastNode[_tab] = node;
+                _selected = _lastNode[_tab] = shown;
                 if (!ReferenceEquals(Explorer.SelectedItem, item))
                     Explorer.SelectedItem = item;
                 return;
@@ -288,6 +260,7 @@ public partial class MainWindow
             // The side list shows the open tab only; its selection may settle on another part.
             if (tabChanged)
                 BuildExplorer();
+            _selected = Resolve(_selected);
             if (_items.TryGetValue(_selected.Key, out var item) && !ReferenceEquals(Explorer.SelectedItem, item))
             {
                 for (var parent = item.Parent as TreeViewItem; parent != null; parent = parent.Parent as TreeViewItem)
@@ -336,10 +309,12 @@ public partial class MainWindow
             steps.Add((session.Content.Strings.Get(shownCategory.NameKey), _selected));
         if (_selected is { Kind: NodeKind.LoadoutGroup, Group: { } groupId } && session.Content.Outfits.Groups.TryGetValue(groupId, out var shownGroup))
             steps.Add((session.Content.Strings.Get(shownGroup.NameKey), _selected));
-        if (_selected.Organ != null)
+        // An organ the side list shows as one layer is named once, as the list names it.
+        var flat = _tab == EditorTab.Markings && _selected.Organ != null && _flatLayers.TryGetValue(_selected.Organ, out var shownFlat) && _selected.Layer == shownFlat.Layer ? shownFlat : default;
+        if (_selected.Organ != null && flat.Layer == null)
             steps.Add((Words(_selected.Organ), new Node(NodeKind.Organ, _selected.Organ)));
         if (_selected.Layer != null)
-            steps.Add((Words(_selected.Layer), new Node(NodeKind.Layer, _selected.Organ, _selected.Layer)));
+            steps.Add((flat.Label ?? Words(_selected.Layer), new Node(NodeKind.Layer, _selected.Organ, _selected.Layer)));
         if (_selected.Kind == NodeKind.Marking && Applied(look, _selected.Organ!, _selected.Layer!) is var list && _selected.Index < list.Count)
             steps.Add((session.MarkingName(list[_selected.Index].Id), _selected));
 

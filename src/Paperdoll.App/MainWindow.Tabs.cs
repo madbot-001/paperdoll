@@ -62,7 +62,7 @@ public partial class MainWindow
         _ => EditorTab.Appearance,
     };
 
-    // The part a tab opens on before the user has picked one in it. On Markings, the first organ
+    // The part a tab opens on before the user has picked one in it. On Markings, the first row
     // in the side list, once the list shows Markings.
     private Node TopNode(EditorTab tab) => tab switch
     {
@@ -72,7 +72,7 @@ public partial class MainWindow
         EditorTab.Antags => new Node(NodeKind.Antags),
         EditorTab.Allergies => new Node(NodeKind.Allergies),
         EditorTab.Wardrobe => new Node(NodeKind.WardrobeSlot, Group: WardrobeSlots().FirstOrDefault()),
-        EditorTab.Markings => Explorer.Items.OfType<TreeViewItem>().Select(i => i.Tag).OfType<Node>().FirstOrDefault(n => n.Kind == NodeKind.Organ)
+        EditorTab.Markings => Explorer.Items.OfType<TreeViewItem>().Select(i => i.Tag).OfType<Node>().FirstOrDefault()
             ?? new Node(NodeKind.Character),
         _ => new Node(NodeKind.Character),
     };
@@ -159,6 +159,7 @@ public partial class MainWindow
         PageArea.RowDefinitions[2].Height = table != null ? GridLength.Star : new GridLength(0);
         if (TableSplitter.IsVisible && _splits.TryGetValue((_tab, table), out var kept))
             (PageArea.RowDefinitions[0].Height, PageArea.RowDefinitions[2].Height) = kept;
+        ArrangeMarkingsSplit(table);
         CapPageRow();
     }
 

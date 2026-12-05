@@ -205,6 +205,10 @@ public class KeyboardAndContrastTests
         window.ShowTab(Markings);
         window.ShowPart("Torso/Chest");
         Dispatcher.UIThread.RunJobs();
+        // The table's own selection, in the table view.
+        Find<Button>(window, "MarkingsListButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
         var markings = Find<DataGrid>(window, "MarkingGrid");
         // The test fork has none to pick from here, so the table is given one.
         markings.ItemsSource = new List<MarkingRow> { new("Scar", "Scar", "Chest", 1, "", "", "", "", "Torso", "Chest") };
@@ -220,6 +224,10 @@ public class KeyboardAndContrastTests
     public Task The_species_button_waits_for_a_species() => TabTests.OnWindow(TestForks.A, (window, _) =>
     {
         window.ShowSpeciesPicker();
+        // The table's own selection, in the table view.
+        Find<Button>(window, "SpeciesListButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
         var grid = Find<DataGrid>(window, "SpeciesGrid");
         grid.SelectedItem = null;
         Assert.False(Find<Button>(window, "UseSpeciesButton").IsEnabled);

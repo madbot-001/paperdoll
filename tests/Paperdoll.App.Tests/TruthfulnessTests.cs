@@ -83,10 +83,11 @@ public class TruthfulnessTests
     });
 
     [Fact]
-    public Task The_colour_pop_up_hides_Recent_until_there_is_a_colour_to_show() => TabTests.OnWindow(TestForks.A, (window, _) =>
+    public Task The_colour_pop_up_hides_Recent_until_there_is_a_colour_to_show() => TabTests.OnWindow(TestForks.D, (window, _) =>
     {
-        TabTests.Apply(window, s => s.AddMarking("Torso", "Chest", "Scar"));
-        window.ShowPart("Torso/Chest/0");
+        // The hair colour on the Appearance page opens the pop-up.
+        TabTests.Apply(window, s => s.AddMarking("Hair", "Hair", "HairShort"));
+        window.ShowTab(EditorTab.Appearance);
         Dispatcher.UIThread.RunJobs();
 
         var swatch = TabTests.InPage<Button>(window).First(b => b.Flyout != null);

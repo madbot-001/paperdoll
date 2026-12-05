@@ -26,6 +26,8 @@ public partial class MainWindow
         SetUpJobColumns();
         TraitGrid.SelectionChanged += (_, _) => UpdateRowActions();
         UpdateRowActions();
+        SetUpMarkingTiles();
+        SetUpSpeciesTiles();
 
         // These hints are cut with an ellipsis when the bar is narrow; their tip says all of it.
         foreach (var hint in new[] { MarkingScope, TraitTotals, WardrobeCount })
@@ -43,29 +45,15 @@ public partial class MainWindow
         // Hovering a marking shows the character wearing it, drawn when the tip opens.
         MarkingGrid.LoadingRow += (_, e) =>
         {
-            var image = new Image { Width = 96, Height = 96 };
-            Avalonia.Media.RenderOptions.SetBitmapInterpolationMode(image, Avalonia.Media.Imaging.BitmapInterpolationMode.None);
-            var caption = new TextBlock { Classes = { "hint" }, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center };
-            var tip = new StackPanel { Spacing = 2 };
-            tip.Children.Add(image);
-            tip.Children.Add(caption);
             var row = e.Row;
-            tip.AttachedToVisualTree += (_, _) =>
-            {
-                if (row.DataContext is MarkingRow marking && _session?.Renderer != null)
-                {
-                    caption.Text = marking.Name;
-                    image.Source = MarkingPreview(marking);
-                }
-            };
-            ToolTip.SetTip(row, tip);
+            ToolTip.SetTip(row, MarkingTip(() => row.DataContext as MarkingRow));
         };
     }
 
     private void UpdateRowActions()
     {
-        UseSpeciesButton.IsEnabled = SpeciesGrid.SelectedItem != null;
-        AddMarkingButton.IsEnabled = MarkingGrid.SelectedItem != null;
+        ShowSpeciesChoice();
+        AddMarkingButton.IsEnabled = ChosenMarking() != null;
         PickTraitButton.IsEnabled = TraitGrid.SelectedItem != null;
         foreach (var button in JobActions.Children.OfType<Button>())
             button.IsEnabled = JobGrid.SelectedItem != null;
@@ -315,6 +303,7 @@ public partial class MainWindow
         var wasRefreshing = _refreshing;
         _refreshing = true;
         SpeciesGrid.ItemsSource = rows;
+        ShowSpeciesTiles(rows);
         _refreshing = wasRefreshing;
         SelectCurrentSpecies();
     }
@@ -331,6 +320,8 @@ public partial class MainWindow
         _highlightedSpecies = _session?.Look?.Species;
         SpeciesGrid.SelectedItem = rows.FirstOrDefault(r => r.Id == _highlightedSpecies);
         _refreshing = wasRefreshing;
+        _speciesChoice = _highlightedSpecies;
+        ShowSpeciesChoice();
     }
 
     private void OnUseSpecies(object? sender, RoutedEventArgs e) => UseSelectedSpecies();
@@ -341,7 +332,7 @@ public partial class MainWindow
 
     private void UseSelectedSpecies()
     {
-        if (SpeciesGrid.SelectedItem is not SpeciesRow row)
+        if (ChosenSpecies() is not { } row)
             return;
         EndSpeciesPicker();
         if (row.Id == _session?.Look?.Species)
@@ -371,7 +362,7 @@ public partial class MainWindow
             .ToList();
 
         MarkingScope.Text = _selected.Layer != null
-            ? $"For {Words(_selected.Organ!)} › {Words(_selected.Layer)}"
+            ? $"For {LayerPath(_selected.Organ!, _selected.Layer)}"
             : _selected.Organ != null
                 ? $"For every layer of {Words(_selected.Organ)}"
                 : $"For every layer of {session.DisplayName(species)}; pick a layer on the left to narrow";
@@ -401,10 +392,12 @@ public partial class MainWindow
     private void FilterMarkings()
     {
         var filter = MarkingFilter.Text?.Trim() ?? "";
-        MarkingGrid.ItemsSource = _markingRows.Where(r => filter.Length == 0
+        var rows = _markingRows.Where(r => filter.Length == 0
             || r.Name.Contains(filter, StringComparison.CurrentCultureIgnoreCase)
             || r.Id.Contains(filter, StringComparison.OrdinalIgnoreCase)
             || r.Layer.Contains(filter, StringComparison.CurrentCultureIgnoreCase)).ToList();
+        MarkingGrid.ItemsSource = rows;
+        ShowMarkingTiles(rows);
     }
 
     private void OnAddMarking(object? sender, RoutedEventArgs e) => AddSelectedMarking();
@@ -413,8 +406,13 @@ public partial class MainWindow
 
     private void AddSelectedMarking()
     {
-        if (MarkingGrid.SelectedItem is not MarkingRow row)
-            return;
+        if (ChosenMarking() is { } row)
+            AddMarkingRow(row);
+    }
+
+    private void AddMarkingRow(MarkingRow row)
+    {
+        _markingChoice = null;
         var session = _session!;
         var organ = session.Content!.Characters.Species[session.Look!.Species].Organs.First(o => o.Category == row.OrganCategory);
         var applied = Applied(session.Look, row.OrganCategory, row.LayerKey);

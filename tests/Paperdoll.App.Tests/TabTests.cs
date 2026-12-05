@@ -423,22 +423,26 @@ public class TabTests
     public Task Changing_species_swaps_the_page_for_the_species_table_and_back() => OnWindow(TestForks.A, (window, editor) =>
     {
         var page = Find<ScrollViewer>(window, "PageHost");
-        var grid = Find<DataGrid>(window, "SpeciesGrid");
+        var picker = Find<DockPanel>(window, "SpeciesPanel");
+        var tiles = Find<TileGrid>(window, "SpeciesTiles");
         Assert.Equal("Human", editor.Look!.Species);
         Assert.False(window.PickingSpecies);
 
         window.ShowSpeciesPicker();
         Assert.True(window.PickingSpecies);
-        Assert.True(grid.IsEffectivelyVisible);
+        Assert.True(picker.IsEffectivelyVisible);
+        Assert.True(tiles.IsEffectivelyVisible);
         Assert.False(page.IsEffectivelyVisible);
 
-        grid.SelectedItem = ((IEnumerable<SpeciesRow>)grid.ItemsSource!).First(r => r.Id == "Lizard");
+        window.UpdateLayout();
+        Click(window, tiles.TileFor("Lizard")!);
+        Assert.Equal($"Use {editor.DisplayName(editor.Content!.Characters.Species["Lizard"])}", Find<Button>(window, "UseSpeciesButton").Content);
         Find<Button>(window, "UseSpeciesButton").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         Dispatcher.UIThread.RunJobs();
         Assert.Equal("Lizard", editor.Look!.Species);
         Assert.False(window.PickingSpecies);
         Assert.True(page.IsEffectivelyVisible);
-        Assert.False(grid.IsEffectivelyVisible);
+        Assert.False(picker.IsEffectivelyVisible);
 
         window.ShowSpeciesPicker();
         Find<Button>(window, "SpeciesBackButton").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
@@ -476,7 +480,7 @@ public class TabTests
         Assert.False(window.PickingSpecies);
         Assert.Equal(Appearance, window.ShownTab);
         Assert.True(Find<ScrollViewer>(window, "PageHost").IsEffectivelyVisible);
-        Assert.False(Find<DataGrid>(window, "SpeciesGrid").IsEffectivelyVisible);
+        Assert.False(Find<DockPanel>(window, "SpeciesPanel").IsEffectivelyVisible);
         return Task.CompletedTask;
     });
 

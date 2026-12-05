@@ -164,11 +164,13 @@
             <Border Name="PagePane" Classes="pane" Grid.Row="0">
               <DockPanel>
                 <!-- The page's name, and the path to it, which wraps rather than running off the edge. -->
-                <Border Classes="caption" DockPanel.Dock="Top" Height="NaN" MinHeight="22">
-                  <DockPanel>
-                    <TextBlock DockPanel.Dock="Left" Classes="title" Name="InspectorTitle" Text="Appearance" Margin="0,0,10,0" />
-                    <WrapPanel Name="Breadcrumbs" VerticalAlignment="Center" />
-                  </DockPanel>
+                <Border Name="PageCaption" Classes="caption" DockPanel.Dock="Top" Height="NaN" MinHeight="22" SizeChanged="OnPageCaptionResized">
+                  <Grid Name="PageCaptionGrid" ColumnDefinitions="Auto,*,Auto">
+                    <TextBlock Classes="title" Name="InspectorTitle" Text="Appearance" Margin="0,0,10,0" VerticalAlignment="Center" />
+                    <WrapPanel Grid.Column="1" Name="Breadcrumbs" VerticalAlignment="Center" />
+                    <!-- What can be done to the open part, kept here so it never scrolls away. -->
+                    <StackPanel Grid.Column="2" Name="PageActions" Orientation="Horizontal" Spacing="3" Margin="6,0,0,0" IsVisible="False" VerticalAlignment="Center" />
+                  </Grid>
                 </Border>
                 <ScrollViewer Name="PageHost" HorizontalScrollBarVisibility="Disabled">
                   <Grid Name="Inspector" ColumnDefinitions="140,*" />
@@ -184,6 +186,8 @@
                   <Border Classes="filterbar" DockPanel.Dock="Top">
                     <DockPanel>
                       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="3">
+                        <Button Classes="small tool on" Name="SpeciesGridButton" Content="Grid" Click="OnSpeciesView" Tag="Grid" ToolTip.Tip="Show the species as portraits" />
+                        <Button Classes="small tool" Name="SpeciesListButton" Content="List" Click="OnSpeciesView" Tag="List" ToolTip.Tip="Show the species as a table, with their details" Margin="0,0,6,0" />
                         <Button Classes="small primary" Name="UseSpeciesButton" Content="Use this species" Click="OnUseSpecies" />
                         <Button Classes="small" Name="SpeciesBackButton" Content="Back" Click="OnSpeciesBack" />
                       </StackPanel>
@@ -196,31 +200,38 @@
                       </Grid>
                     </DockPanel>
                   </Border>
-                  <DataGrid Name="SpeciesGrid" IsReadOnly="True" SelectionMode="Single" x:DataType="app:SpeciesRow"
-                            DoubleTapped="OnSpeciesDoubleTapped" RowHeight="38">
-                    <DataGrid.Columns>
-                      <DataGridTemplateColumn Header="" Width="44" CanUserSort="False">
-                        <DataGridTemplateColumn.CellTemplate>
-                          <DataTemplate x:DataType="app:SpeciesRow">
-                            <Image Source="{Binding Portrait}" Width="36" Height="36" RenderOptions.BitmapInterpolationMode="None" />
-                          </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                      </DataGridTemplateColumn>
-                      <DataGridTextColumn Header="Species" Binding="{Binding Name}" Width="130" />
-                      <DataGridTextColumn Header="Sexes" Binding="{Binding Sexes}" Width="130" />
-                      <DataGridTextColumn Header="Ages" Binding="{Binding Ages}" Width="70" />
-                      <DataGridTextColumn Header="Skin rule" Binding="{Binding SkinRule}" Width="140" />
-                      <DataGridTextColumn Header="Marking layers" Binding="{Binding Layers}" Width="100" />
-                      <DataGridTextColumn Header="Size" Binding="{Binding Size}" Width="84" />
-                      <DataGridTextColumn Header="Id" Binding="{Binding Id}" Width="110" FontFamily="{StaticResource MonoFont}" />
-                      <DataGridTextColumn Header="Defined in" Binding="{Binding Source}" Width="*" FontFamily="{StaticResource MonoFont}" />
-                    </DataGrid.Columns>
-                  </DataGrid>
+                  <Panel>
+                    <ctl:TileGrid Name="SpeciesTiles" />
+                    <DataGrid Name="SpeciesGrid" IsReadOnly="True" SelectionMode="Single" x:DataType="app:SpeciesRow"
+                              DoubleTapped="OnSpeciesDoubleTapped" RowHeight="38">
+                      <DataGrid.Columns>
+                        <DataGridTemplateColumn Header="" Width="44" CanUserSort="False">
+                          <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate x:DataType="app:SpeciesRow">
+                              <Image Source="{Binding Portrait}" Width="36" Height="36" RenderOptions.BitmapInterpolationMode="None" />
+                            </DataTemplate>
+                          </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTextColumn Header="Species" Binding="{Binding Name}" Width="130" />
+                        <DataGridTextColumn Header="Sexes" Binding="{Binding Sexes}" Width="130" />
+                        <DataGridTextColumn Header="Ages" Binding="{Binding Ages}" Width="70" />
+                        <DataGridTextColumn Header="Skin rule" Binding="{Binding SkinRule}" Width="140" />
+                        <DataGridTextColumn Header="Marking layers" Binding="{Binding Layers}" Width="100" />
+                        <DataGridTextColumn Header="Size" Binding="{Binding Size}" Width="84" />
+                        <DataGridTextColumn Header="Id" Binding="{Binding Id}" Width="110" FontFamily="{StaticResource MonoFont}" />
+                        <DataGridTextColumn Header="Defined in" Binding="{Binding Source}" Width="*" FontFamily="{StaticResource MonoFont}" />
+                      </DataGrid.Columns>
+                    </DataGrid>
+                  </Panel>
                 </DockPanel>
                 <DockPanel Name="MarkingsPanel">
                   <Border Classes="filterbar" DockPanel.Dock="Top">
                     <DockPanel>
-                      <Button DockPanel.Dock="Right" Classes="small" Name="AddMarkingButton" Content="Add to layer" Click="OnAddMarking" />
+                      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="3">
+                        <Button Classes="small tool on" Name="MarkingsGridButton" Content="Grid" Click="OnMarkingsView" Tag="Grid" ToolTip.Tip="Show the markings as pictures" />
+                        <Button Classes="small tool" Name="MarkingsListButton" Content="List" Click="OnMarkingsView" Tag="List" ToolTip.Tip="Show the markings as a table, with their details" />
+                        <Button Classes="small" Name="AddMarkingButton" Content="Add to layer" Click="OnAddMarking" />
+                      </StackPanel>
                       <Grid ColumnSpacing="8">
                         <Grid.ColumnDefinitions>
                           <ColumnDefinition Width="*" MinWidth="110" MaxWidth="200" />
@@ -231,26 +242,29 @@
                       </Grid>
                     </DockPanel>
                   </Border>
-                  <DataGrid Name="MarkingGrid" IsReadOnly="True" SelectionMode="Single" x:DataType="app:MarkingRow"
-                            DoubleTapped="OnMarkingDoubleTapped" RowHeight="36">
-                    <DataGrid.Columns>
-                      <DataGridTemplateColumn Header="" Width="40" CanUserSort="False">
-                        <DataGridTemplateColumn.CellTemplate>
-                          <DataTemplate x:DataType="app:MarkingRow">
-                            <Image Source="{Binding Picture}" Width="32" Height="32" RenderOptions.BitmapInterpolationMode="None" />
-                          </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                      </DataGridTemplateColumn>
-                      <DataGridTextColumn Header="Marking" Binding="{Binding Name}" Width="170" />
-                      <DataGridTextColumn Header="Layer" Binding="{Binding Layer}" Width="100" />
-                      <DataGridTextColumn Header="Sprites" Binding="{Binding Sprites}" Width="56" />
-                      <DataGridTextColumn Header="Colour" Binding="{Binding Coloring}" Width="110" />
-                      <DataGridTextColumn Header="Only for" Binding="{Binding Restriction}" Width="110" />
-                      <DataGridTextColumn Header="Licence" Binding="{Binding License}" Width="130" />
-                      <DataGridTextColumn Header="Id" Binding="{Binding Id}" Width="170" FontFamily="{StaticResource MonoFont}" />
-                      <DataGridTextColumn Header="Defined in" Binding="{Binding Source}" Width="*" FontFamily="{StaticResource MonoFont}" />
-                    </DataGrid.Columns>
-                  </DataGrid>
+                  <Panel>
+                    <ctl:TileGrid Name="MarkingTiles" />
+                    <DataGrid Name="MarkingGrid" IsReadOnly="True" SelectionMode="Single" x:DataType="app:MarkingRow"
+                              DoubleTapped="OnMarkingDoubleTapped" RowHeight="36">
+                      <DataGrid.Columns>
+                        <DataGridTemplateColumn Header="" Width="40" CanUserSort="False">
+                          <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate x:DataType="app:MarkingRow">
+                              <Image Source="{Binding Picture}" Width="32" Height="32" RenderOptions.BitmapInterpolationMode="None" />
+                            </DataTemplate>
+                          </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTextColumn Header="Marking" Binding="{Binding Name}" Width="170" />
+                        <DataGridTextColumn Header="Layer" Binding="{Binding Layer}" Width="100" />
+                        <DataGridTextColumn Header="Sprites" Binding="{Binding Sprites}" Width="56" />
+                        <DataGridTextColumn Header="Colour" Binding="{Binding Coloring}" Width="110" />
+                        <DataGridTextColumn Header="Only for" Binding="{Binding Restriction}" Width="110" />
+                        <DataGridTextColumn Header="Licence" Binding="{Binding License}" Width="130" />
+                        <DataGridTextColumn Header="Id" Binding="{Binding Id}" Width="170" FontFamily="{StaticResource MonoFont}" />
+                        <DataGridTextColumn Header="Defined in" Binding="{Binding Source}" Width="*" FontFamily="{StaticResource MonoFont}" />
+                      </DataGrid.Columns>
+                    </DataGrid>
+                  </Panel>
                 </DockPanel>
                 <DockPanel Name="JobsPanel">
                   <Border Classes="filterbar" DockPanel.Dock="Top">

@@ -21,6 +21,7 @@ public partial class MainWindow
     {
         Inspector.Children.Clear();
         Inspector.RowDefinitions.Clear();
+        ClearPageActions();
         // A box taken off the page commits nothing later: what it holds can no longer be seen.
         _pendingTyping = null;
         PageHost.VerticalScrollBarVisibility = _tab == EditorTab.Description ? Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled : Avalonia.Controls.Primitives.ScrollBarVisibility.Auto;
@@ -275,6 +276,8 @@ public partial class MainWindow
         else
             AddRow("Eyes", eyes);
 
+        AddHairSection(session, species);
+
         AddCategory("Round start");
         var spawnLabels = CharacterRules.SpawnPriorities
             .Select(p => session.Content!.Strings[$"humanoid-profile-editor-preference-spawn-priority-{p.ToLowerInvariant()}"] ?? p).ToList();
@@ -469,24 +472,15 @@ public partial class MainWindow
         if (MarkingPicture(organ.Category, layer, entry.Id, 64) is { } picture)
             AddRow("Picture", Crisp(new Image { Source = picture, Width = 64, Height = 64, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(4, 2) }));
         AddRow("Name", Text(session.MarkingName(entry.Id)));
-        AddRow("Id", Mono(entry.Id));
-        AddRow("Layer", Mono(marking.Layer));
         if (marking.SexRestriction != null)
             AddRow("Only for", Text(marking.SexRestriction));
 
         AddCategory("Colours");
-        for (var c = 0; c < entry.Colors.Count; c++)
-        {
-            // A sprite linked to another's colour has no picker, as in the lobby.
-            if (marking.IsColorLinked(c))
-                continue;
-            var colorIndex = c;
-            var label = c < marking.Sprites.Count ? marking.Sprites[c].State ?? $"Sprite {c + 1}" : $"Sprite {c + 1}";
-            var field = ColorField(entry.Colors[c], color => Apply(s => s.SetMarkingColor(organ.Category, layer, index, colorIndex, color)), key: $"marking/{organ.Category}/{layer}/{index}/{colorIndex}");
-            if (c == 0 && HairGlowingKey(organ.Category) is { } glowKey && GlowingBox(glowKey) is { } glow)
-                ((Panel)field).Children.Add(glow);
-            AddRow(label, field);
-        }
+        AddMarkingColours(organ, layer, index, entry, marking);
+
+        AddCategory("Details");
+        AddRow("Id", Mono(entry.Id));
+        AddRow("Layer", Mono(marking.Layer));
 
         AddCategory("Sprites");
         foreach (var sprite in marking.Sprites)
@@ -498,11 +492,7 @@ public partial class MainWindow
         AddCategory("Source");
         AddRow("Defined in", Mono(session.SourceOf("marking", entry.Id) ?? "unknown"));
 
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(8, 6) };
-        actions.Children.Add(ActionButton("Move up", index > 0, () => { _selected = _selected with { Index = index - 1 }; Apply(s => s.MoveMarking(organ.Category, layer, index, -1)); }));
-        actions.Children.Add(ActionButton("Move down", index < Applied(session.Look!, organ.Category, layer).Count - 1, () => { _selected = _selected with { Index = index + 1 }; Apply(s => s.MoveMarking(organ.Category, layer, index, 1)); }));
-        actions.Children.Add(ActionButton("Remove", true, () => { _selected = _selected.Parent!; Apply(s => s.RemoveMarking(organ.Category, layer, index)); }));
-        AddWide(actions);
+        ShowMarkingActions(organ, layer, index);
     }
 
     private static readonly string[] Priorities = ["High", "Medium", "Low", "Never"];
