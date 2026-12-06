@@ -66,26 +66,31 @@ public sealed partial class EditorSession
     public Task<OutfitResult> WearPresetAsync(WardrobePreset preset, int round, CancellationToken ct = default) =>
         WearOutfitAsync(preset.Slots.ToDictionary(s => s.Key, s => (string?)s.Value, StringComparer.Ordinal), round, ct);
 
-    /// <summary>Puts a saved set on: see <see cref="WearOutfitAsync"/>; the result's <c>Skipped</c> counts its items this fork does not have.</summary>
+    /// <summary>
+    /// Puts a saved set on: see <see cref="WearOutfitAsync"/>; the result's <c>Skipped</c> counts its items
+    /// this fork does not have, and their slots keep the job's item rather than showing nothing.
+    /// </summary>
     public Task<OutfitResult> WearSavedSetAsync(SavedWardrobeSet set, int round, CancellationToken ct = default) =>
-        WearOutfitAsync(set.Slots, round, ct);
+        WearOutfitAsync(set.Slots, round, ct, lackingFromJob: true);
 
     /// <summary>
     /// Puts a whole outfit on, for a pick made when <see cref="DressUpCleared"/> was <paramref name="round"/>:
     /// every slot the wardrobe offers shows the outfit's item for it or nothing. An item the fork has
     /// no prototype for is not put on (its slot shows nothing) and is counted in the result; a slot of
-    /// the outfit the body does not draw is left out without counting. The pictures all the items
+    /// the outfit the body does not draw is left out without counting. With <paramref name="lackingFromJob"/>
+    /// the slot of an item the fork lacks goes back to the job's item instead. The pictures all the items
     /// still lack are downloaded first in one request under the store's turn, and then every piece
     /// goes on together; if that fails, nothing changes and the error is thrown. A later pick in
     /// a slot while the pictures come wins over the outfit's item for it.
     /// </summary>
-    public async Task<OutfitResult> WearOutfitAsync(IReadOnlyDictionary<string, string?> outfit, int round, CancellationToken ct = default)
+    public async Task<OutfitResult> WearOutfitAsync(IReadOnlyDictionary<string, string?> outfit, int round, CancellationToken ct = default, bool lackingFromJob = false)
     {
         if (round != DressUpCleared)
             return new OutfitResult(WearResult.Dropped, 0);
         var content = RequireContent();
         var picks = new Dictionary<string, string?>(StringComparer.Ordinal);
         var lacking = new HashSet<string>(StringComparer.Ordinal);
+        var jobSlots = new HashSet<string>(StringComparer.Ordinal);
         foreach (var slot in WardrobeSlots())
         {
             var item = outfit.GetValueOrDefault(slot);
@@ -93,6 +98,8 @@ public sealed partial class EditorSession
             {
                 lacking.Add(item);
                 item = null;
+                if (lackingFromJob)
+                    jobSlots.Add(slot);
             }
             picks[slot] = item;
         }
@@ -114,7 +121,10 @@ public sealed partial class EditorSession
         {
             if (_lastPick.GetValueOrDefault(slot) != stamps[slot])
                 continue;
-            _dressUp[slot] = item;
+            if (jobSlots.Contains(slot))
+                _dressUp.Remove(slot);
+            else
+                _dressUp[slot] = item;
             worn++;
         }
         return new OutfitResult(worn > 0 || picks.Count == 0 ? WearResult.Worn : WearResult.Dropped, lacking.Count);

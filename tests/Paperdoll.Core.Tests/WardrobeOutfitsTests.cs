@@ -213,7 +213,7 @@ public class WardrobeOutfitsTests
     }
 
     [Fact]
-    public async Task A_saved_set_with_items_the_fork_lacks_wears_the_rest_and_counts_the_others()
+    public async Task A_saved_set_with_items_the_fork_lacks_wears_the_rest_leaves_their_slots_on_the_job_and_counts_them()
     {
         var ct = TestContext.Current.CancellationToken;
         var (session, _) = await WardrobeFork.Opened("Warder");
@@ -232,7 +232,10 @@ public class WardrobeOutfitsTests
 
         Assert.Equal(new OutfitResult(WearResult.Worn, 1), result);
         session.DressUpShown = true;
-        Assert.Equal(new Dictionary<string, string> { ["jumpsuit"] = "ClothingUniformClerk" }, session.Outfit());
+        // The slot of the missing hat keeps the job's hat; the neck the set left bare stays bare.
+        Assert.Equal(new Dictionary<string, string> { ["jumpsuit"] = "ClothingUniformClerk", ["head"] = "ClothingHeadHatJob" }, session.Outfit());
+        Assert.False(session.DressUp.ContainsKey("head"));
+        Assert.Null(session.DressUp["neck"]);
     }
 
     [Fact]
@@ -249,9 +252,9 @@ public class WardrobeOutfitsTests
         other.NewCharacter("Human");
         var result = await other.WearSavedSetAsync(set, other.DressUpCleared, ct);
 
-        // W has the uniform and the backpack, but not the hat.
+        // W has the uniform and the backpack, but not the hat: the head keeps W's job's cap.
         Assert.Equal(new OutfitResult(WearResult.Worn, 1), result);
-        Assert.Equal(new Dictionary<string, string> { ["jumpsuit"] = "ClothingUniformClerk", ["back"] = "ClothingBackpackTall" }, other.Outfit());
+        Assert.Equal(new Dictionary<string, string> { ["jumpsuit"] = "ClothingUniformClerk", ["head"] = "ClothingHeadCap", ["back"] = "ClothingBackpackTall" }, other.Outfit());
         // Its own gear is a job outfit there, in a fork with no job names.
         Assert.Equal(["Clerk"], other.OutfitPresets().Jobs.Select(p => p.Name));
     }
