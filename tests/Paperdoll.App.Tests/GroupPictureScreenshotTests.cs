@@ -93,7 +93,7 @@ public class GroupPictureScreenshotTests
             var rooms = Core.Rooms.RoomCatalog.Load(null);
             foreach (var (name, options) in new[]
             {
-                ("room", new GroupOptions(Layout: GroupLayout.DemoRoom, Room: "bar")),
+                ("room", new GroupOptions(Layout: GroupLayout.DemoRoom, Room: "bar", RoomTiles: 0)),
                 ("room-whole", new GroupOptions(Layout: GroupLayout.DemoRoom, Room: "bar", RoomTiles: ShareOptions.WholeRoom, Zoom: 3)),
                 ("room-whole-unlit", new GroupOptions(Layout: GroupLayout.DemoRoom, Room: "bar", RoomTiles: ShareOptions.WholeRoom, Zoom: 3, Lit: false)),
             })
@@ -114,6 +114,33 @@ public class GroupPictureScreenshotTests
                 window.MoveSelected(window.Cast[1].Place!.Value + new System.Numerics.Vector2(-1, 0));
                 Dispatcher.UIThread.RunJobs();
                 File.WriteAllText(Path.Combine(output!, name + "-timing.txt"), $"redraw after a move: {timer.ElapsedMilliseconds} ms; {window.FindControl<TextBlock>("SizeText")!.Text}; {window.FindControl<TextBlock>("StatusText")!.Text}");
+                Save(window, window, name);
+                window.Close();
+            }
+
+            // Six characters about the bar: behind it, on two stools, on the stage and in the booth, lit and unlit.
+            foreach (var (name, lit) in new[] { ("room-zones", true), ("room-zones-unlit", false) })
+            {
+                var window = new GroupPictureWindow(editor, editor.CastFromOpen(), new GroupOptions(Layout: GroupLayout.DemoRoom, Room: "bar", Zoom: 3, Lit: lit), _ => { }, rooms) { Width = 1240, Height = 800 };
+                window.Show();
+                Dispatcher.UIThread.RunJobs();
+                await window.AddPathsAsync(files.Take(5));
+                var until = DateTime.UtcNow.AddSeconds(60);
+                while (window.RoomView == null && DateTime.UtcNow < until)
+                {
+                    Dispatcher.UIThread.RunJobs();
+                    await Task.Delay(20);
+                }
+                var cast = window.FindControl<ListBox>("CastList")!;
+                (float X, float Y)[] zones = [(9.5f, 8.5f), (9.5f, 6.5f), (11.5f, 6.5f), (2.5f, 8.5f), (1.5f, 8.5f), (2.5f, 5.5f)];
+                for (var i = 0; i < Math.Min(zones.Length, window.Cast.Count); i++)
+                {
+                    cast.SelectedIndex = i;
+                    window.MoveSelected(new System.Numerics.Vector2(zones[i].X, zones[i].Y));
+                }
+                window.FindControl<TextBox>("TitleBox")!.Text = "Last orders";
+                cast.SelectedIndex = 2;
+                Dispatcher.UIThread.RunJobs();
                 Save(window, window, name);
                 window.Close();
             }

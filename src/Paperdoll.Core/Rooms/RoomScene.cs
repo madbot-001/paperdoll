@@ -150,6 +150,12 @@ public sealed class RoomScene : IDisposable
     /// <summary>Why the room's light could not be worked out, or null.</summary>
     public string? LightProblem { get; private set; }
 
+    /// <summary>The squares no character may stand on, as <see cref="RoomPlan.Blocked"/>.</summary>
+    public IReadOnlySet<(int X, int Y)> Blocked { get; init; } = new HashSet<(int X, int Y)>();
+
+    /// <summary>Whether a character may stand on a square: one of the room's tiles, not blocked.</summary>
+    public bool CanStand(int x, int y) => Room.TileAt(x, y) != null && !Blocked.Contains((x, y));
+
     /// <summary>
     /// Puts the plan's pictures together. <paramref name="rsiFile"/> gives an RSI file's bytes (null
     /// when the fork lacks it), <paramref name="picture"/> a loose picture with its credit, and
@@ -253,6 +259,7 @@ public sealed class RoomScene : IDisposable
             Decals = decals.OrderBy(d => d.Z).ThenBy(d => d.Number).Select(d => d.Item).ToList(),
             Entities = entities,
             LightProblem = plan.LightProblem,
+            Blocked = plan.Blocked,
         };
         // Worked out once, with the pictures, so drawing the room again never does it again.
         if (plan.LightProblem == null && plan.Lights.Count > 0)

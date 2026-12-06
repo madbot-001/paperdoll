@@ -31,8 +31,11 @@ public partial class GroupPictureWindow
     private (RoomScene Scene, bool Lit, int Zoom, Box Crop, List<PlacedCharacter> Cast, SKBitmap Area)? _roomArea;
     // Where the room lies in the picture: the tiles shown, the zoom and the room's left edge.
     private (Box Crop, int Zoom, int Left)? _roomView;
-    // A character being dragged: its place in the cast, where it was taken from it, and the view kept while it moves.
-    private (int Index, Vector2 Offset, Box Crop)? _drag;
+    // A character being dragged: its place in the cast, where it was taken from it, the view kept
+    // while it moves, and where it stood when the drag began.
+    private (int Index, Vector2 Offset, Box Crop, Vector2 Origin)? _drag;
+    // The square under the pointer while nothing is dragged, outlined when a character may go there.
+    private (int X, int Y)? _hoverSquare;
 
     /// <summary>Where the room lies in the picture: the tiles shown, the zoom, and the room's left edge in pixels; null in a lineup.</summary>
     public (Box Crop, int Zoom, int Left)? RoomView => _roomView;
@@ -68,6 +71,8 @@ public partial class GroupPictureWindow
         LineupPanel.IsVisible = !room;
         BackgroundPanel.IsVisible = !room;
         RoomPanel.IsVisible = room;
+        if (!room)
+            _hoverSquare = null;
         // In a lineup the cast's order is where each stands; in the room it is only the list's.
         ToolTip.SetTip(UpButton, room ? "Move earlier in the cast list" : "Move to the left in the picture");
         ToolTip.SetTip(DownButton, room ? "Move later in the cast list" : "Move to the right in the picture");
@@ -123,7 +128,7 @@ public partial class GroupPictureWindow
 
     /// <summary>
     /// Gives each character not yet placed a square of its own: open floor nearest where a
-    /// character stands in the room, spiralling outward, then any square of the room.
+    /// character stands in the room, spiralling outward, then any other square one may stand on.
     /// </summary>
     private void PlaceNew()
     {
@@ -132,6 +137,7 @@ public partial class GroupPictureWindow
         var (standX, standY) = scene.Room.Stand;
         var blocked = scene.Entities.Where(e => e.Anchored).Select(e => e.Tile).ToHashSet();
         var squares = scene.Room.Tiles.Keys
+            .Where(t => scene.CanStand(t.X, t.Y))
             .OrderBy(t => blocked.Contains(t) ? 1 : 0)
             .ThenBy(t => Math.Max(Math.Abs(t.X - standX), Math.Abs(t.Y - standY)))
             .ThenBy(t => Math.Abs(t.X - standX) + Math.Abs(t.Y - standY))
@@ -151,15 +157,44 @@ public partial class GroupPictureWindow
 
     private static (int X, int Y) Square(Vector2 place) => ((int)MathF.Floor(place.X), (int)MathF.Floor(place.Y));
 
-    /// <summary>Moves the selected character to stand with its middle here, in tiles, as dragging it does.</summary>
+    /// <summary>
+    /// Moves the selected character to stand with its middle here, in tiles, as dragging it does;
+    /// not onto a square no one may stand on.
+    /// </summary>
     public void MoveSelected(Vector2 place)
     {
         var index = CastList.SelectedIndex;
-        if (index < 0 || index >= _cast.Count || _cast[index].Member.Place == place)
+        if (index < 0 || index >= _cast.Count || _cast[index].Member.Place == place || !CanPlace(place))
             return;
         _cast[index] = (_cast[index].Member with { Place = place }, _cast[index].Sprite);
         Redraw();
     }
+
+    // Whether a character may stand here: on a square of the room that no wall, window, closed
+    // door or solid furniture fills. Seats, carpets and the floor behind the bar are all free.
+    private bool CanPlace(Vector2 place) => _scene is not { } scene || Square(place) is var (x, y) && scene.CanStand(x, y);
+
+    // The cast member other than this one whose square this is, if any.
+    private int? StandingOn((int X, int Y) square, int except)
+    {
+        for (var i = 0; i < _cast.Count; i++)
+        {
+            if (i != except && _cast[i].Member.Place is { } place && Square(place) == square)
+                return i;
+        }
+        return null;
+    }
+
+    /// <summary>Puts every character back on open squares round where one stands in the room, as when first added.</summary>
+    public void ResetPlaces()
+    {
+        for (var i = 0; i < _cast.Count; i++)
+            _cast[i] = (_cast[i].Member with { Place = null }, _cast[i].Sprite);
+        PlaceNew();
+        Redraw();
+    }
+
+    private void OnResetPlaces(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => ResetPlaces();
 
     private List<PlacedCharacter> Placed() =>
         _cast.Select(c =>
@@ -247,6 +282,7 @@ public partial class GroupPictureWindow
     // its square lit up and a dashed line round it, in a lineup the dashed line alone.
     private void Mark(SKCanvas canvas)
     {
+        MarkHover(canvas);
         if (CastList.SelectedIndex is var i && (i < 0 || i >= _cast.Count))
             return;
         if (_lineup is { } lineup && i < lineup.Places.Count)
@@ -274,6 +310,22 @@ public partial class GroupPictureWindow
         canvas.DrawRect(SKRect.Create(Left(square.X), Top(square.Y + 1), tile, tile), fill);
         Dashes(canvas, new SKRect(Left(bounds.MinX), Top(bounds.MaxY), Left(bounds.MaxX), Top(bounds.MinY)), view.Zoom);
         canvas.Restore();
+    }
+
+    // A faint outline round the square under the pointer, where a click would put the selected character.
+    private void MarkHover(SKCanvas canvas)
+    {
+        if (_hoverSquare is not { } square || _drag != null || _lineup != null || _roomView is not { } view || _scene is not { } scene
+            || CastList.SelectedIndex is var i && (i < 0 || i >= _cast.Count)
+            || !scene.CanStand(square.X, square.Y) || _cast[i].Member.Place is { } place && Square(place) == square)
+            return;
+        var tile = 32f * view.Zoom;
+        var rect = SKRect.Create(view.Left + (square.X - view.Crop.MinX) * tile, (view.Crop.MaxY - square.Y - 1) * tile, tile, tile);
+        using var fill = new SKPaint { Color = Amber.WithAlpha(20) };
+        using var line = new SKPaint { Color = Amber.WithAlpha(110), Style = SKPaintStyle.Stroke, StrokeWidth = Math.Max(1, view.Zoom / 2f) };
+        canvas.DrawRect(rect, fill);
+        rect.Inflate(-line.StrokeWidth / 2, -line.StrokeWidth / 2);
+        canvas.DrawRect(rect, line);
     }
 
     private static void Dashes(SKCanvas canvas, SKRect round, int zoom)
@@ -354,33 +406,77 @@ public partial class GroupPictureWindow
         }
         if (PointAt(e) is not { } point || !e.GetCurrentPoint(PictureImage).Properties.IsLeftButtonPressed || _roomView is not { } view)
             return;
-        if (CharacterAt(point) is not { } index)
-            return;
-        CastList.SelectedIndex = index;
-        _drag = (index, _cast[index].Member.Place!.Value - point, view.Crop);
+        _hoverSquare = null;
+        if (CharacterAt(point) is { } index)
+        {
+            // A character clicked is picked, and moves with the pointer from where it was taken.
+            CastList.SelectedIndex = index;
+            _drag = (index, _cast[index].Member.Place!.Value - point, view.Crop, _cast[index].Member.Place!.Value);
+        }
+        else
+        {
+            // A square clicked takes the character picked, which then moves on with the pointer.
+            var selected = CastList.SelectedIndex;
+            var place = Snap(point, e.KeyModifiers);
+            if (selected < 0 || selected >= _cast.Count || _cast[selected].Member.Place is not { } from || !CanPlace(place))
+                return;
+            _drag = (selected, Vector2.Zero, view.Crop, place);
+            PlaceAt(selected, from, place, e.KeyModifiers);
+        }
         e.Pointer.Capture(PictureImage);
         e.Handled = true;
         Redraw();
     }
 
+    // The place for the pointer at a point: the middle of its square, or with Shift the nearest half square.
+    private static Vector2 Snap(Vector2 to, KeyModifiers modifiers) => modifiers.HasFlag(KeyModifiers.Shift)
+        ? new Vector2(MathF.Round(to.X * 2) / 2, MathF.Round(to.Y * 2) / 2)
+        : new Vector2(MathF.Floor(to.X) + 0.5f, MathF.Floor(to.Y) + 0.5f);
+
+    // Stands a character at a place; on a whole square another stands on, the two change places.
+    // With Shift, characters may stand as close as they like.
+    private void PlaceAt(int index, Vector2 from, Vector2 place, KeyModifiers modifiers)
+    {
+        if (!modifiers.HasFlag(KeyModifiers.Shift) && StandingOn(Square(place), index) is { } other && Square(from) != Square(place))
+            _cast[other] = (_cast[other].Member with { Place = from }, _cast[other].Sprite);
+        _cast[index] = (_cast[index].Member with { Place = place }, _cast[index].Sprite);
+    }
+
     private void OnPictureMoved(object? sender, PointerEventArgs e)
     {
-        if (_drag is not { } drag || PointAt(e) is not { } point || drag.Index != CastList.SelectedIndex)
+        if (_drag is not { } drag)
+        {
+            // Only the outline is drawn again, and only when the pointer reaches another square.
+            var square = _options.Layout == GroupLayout.DemoRoom && PointAt(e) is { } at ? Square(at) : ((int X, int Y)?)null;
+            if (square != _hoverSquare)
+            {
+                _hoverSquare = square;
+                ShowPicture();
+            }
             return;
-        var to = point + drag.Offset;
-        // Whole squares, or with Shift, half squares.
-        var place = e.KeyModifiers.HasFlag(KeyModifiers.Shift)
-            ? new Vector2(MathF.Round(to.X * 2) / 2, MathF.Round(to.Y * 2) / 2)
-            : new Vector2(MathF.Floor(to.X) + 0.5f, MathF.Floor(to.Y) + 0.5f);
-        MoveSelected(place);
+        }
+        if (PointAt(e) is not { } point || drag.Index != CastList.SelectedIndex)
+            return;
+        // Whole squares, or with Shift, half squares; the others make way only when it is let go.
+        MoveSelected(Snap(point + drag.Offset, e.KeyModifiers));
     }
 
     private void OnPictureReleased(object? sender, PointerReleasedEventArgs e)
     {
-        if (_drag == null)
+        if (_drag is not { } drag)
             return;
         _drag = null;
         e.Pointer.Capture(null);
+        if (drag.Index < _cast.Count && _cast[drag.Index].Member.Place is { } place)
+            PlaceAt(drag.Index, drag.Origin, place, e.KeyModifiers);
         Redraw();
+    }
+
+    private void OnPictureExited(object? sender, PointerEventArgs e)
+    {
+        if (_hoverSquare == null)
+            return;
+        _hoverSquare = null;
+        ShowPicture();
     }
 }

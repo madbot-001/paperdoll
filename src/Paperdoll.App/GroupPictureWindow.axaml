@@ -60,10 +60,14 @@
           <ComboBox Name="RoomBox" Grid.Column="1" HorizontalAlignment="Stretch" SelectionChanged="OnSelectionChanged" />
           <TextBlock Grid.Row="1" Classes="hint" Text="Shown" VerticalAlignment="Center" />
           <ComboBox Name="RoomShownBox" Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch" Margin="0,3,0,0" SelectionChanged="OnSelectionChanged" />
-          <CheckBox Name="LightingBox" Grid.Row="2" Grid.Column="1" Content="Lighting" Margin="0,3,0,0" IsCheckedChanged="OnOptionChanged"
-                    ToolTip.Tip="Light the room and the characters by the room's own lamps, as in the game" />
+          <DockPanel Grid.Row="2" Grid.Column="1" Margin="0,3,0,0">
+            <Button Name="ResetPlacesButton" DockPanel.Dock="Right" Classes="small" Content="Reset positions" Click="OnResetPlaces"
+                    ToolTip.Tip="Put everyone back in an open group near the middle of the room" />
+            <CheckBox Name="LightingBox" Content="Lighting" IsCheckedChanged="OnOptionChanged"
+                      ToolTip.Tip="Light the room and the characters by the room's own lamps, as in the game" />
+          </DockPanel>
           <TextBlock Grid.Row="3" Grid.ColumnSpan="2" Classes="hint" TextWrapping="Wrap" Margin="0,3,0,0"
-                     Text="Click a character in the picture to pick it, and drag it to move it. Hold Shift for half squares." />
+                     Text="Click a character to pick it, then click a tile or drag to move it. Hold Shift for half squares." />
         </Grid>
         <Grid ColumnDefinitions="64,*" Margin="0,3,0,0">
           <TextBlock Classes="hint" Text="Size" VerticalAlignment="Center" />
@@ -92,7 +96,8 @@
         <!-- Shrunk to fit when bigger than the window; saved and copied at full size. -->
         <Image Name="PictureImage" Stretch="Uniform" StretchDirection="DownOnly" RenderOptions.BitmapInterpolationMode="HighQuality"
                HorizontalAlignment="Center" VerticalAlignment="Center" Margin="8"
-               PointerPressed="OnPicturePressed" PointerMoved="OnPictureMoved" PointerReleased="OnPictureReleased" />
+               PointerPressed="OnPicturePressed" PointerMoved="OnPictureMoved" PointerReleased="OnPictureReleased"
+               PointerExited="OnPictureExited" />
       </DockPanel>
     </Border>
   </DockPanel>

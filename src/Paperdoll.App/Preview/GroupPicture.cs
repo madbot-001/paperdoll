@@ -30,11 +30,11 @@ public enum GroupSpacing
 /// <param name="Zoom">Screen pixels per game pixel.</param>
 /// <param name="Names">Each name under its character, or with tight spacing, in a line under the picture.</param>
 /// <param name="Credit">A line naming where the sprites come from and their licences.</param>
-/// <param name="RoomTiles">How much of the demo room shows: 0 close round the cast, or <see cref="ShareOptions.WholeRoom"/>.</param>
+/// <param name="RoomTiles">How much of the demo room shows: the whole room (<see cref="ShareOptions.WholeRoom"/>), or 0 close round the cast.</param>
 /// <param name="Lit">Whether the demo room's lights light it.</param>
 /// <param name="Room">The id of the demo room; null, or one no longer there, is the first character's job's room.</param>
 public sealed record GroupOptions(GroupLayout Layout = GroupLayout.Lineup, GroupSpacing Spacing = GroupSpacing.Normal, int WrapAfter = 0,
-    ShareBackground Background = ShareBackground.Floor, int Zoom = 4, bool Names = true, bool Credit = true, int RoomTiles = 0, bool Lit = true,
+    ShareBackground Background = ShareBackground.Floor, int Zoom = 4, bool Names = true, bool Credit = true, int RoomTiles = ShareOptions.WholeRoom, bool Lit = true,
     string? Room = null)
 {
     /// <summary>The row lengths offered; 0 is one row.</summary>

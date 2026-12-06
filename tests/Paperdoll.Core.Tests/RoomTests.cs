@@ -354,6 +354,22 @@ public class RoomFileTests
             .Concat(bar.Decals.Select(d => d.Id).Distinct().Where(d => !prototypes.TryGet("decal", d, out _))).ToList();
         Assert.Empty(missing);
         var scene = await session.RoomAsync(bar, ct);
+        // A character may stand on a stool, a chair, the stage, the booth's carpet, the floor behind
+        // the bar and the corridor; not in a wall, window, door, the counter, a table, a vending
+        // machine or the piano, nor outside the room.
+        var free = new Dictionary<string, (int, int)>
+        {
+            ["stool"] = (9, 6), ["chair"] = (1, 5), ["stage"] = (1, 8), ["piano stool"] = (2, 8), ["booth carpet"] = (2, 3),
+            ["behind the bar"] = (8, 8), ["drain"] = (9, 8), ["games chair"] = (10, 3), ["corridor"] = (7, 0), ["under a lamp"] = (13, 5),
+        };
+        var refused = new Dictionary<string, (int, int)>
+        {
+            ["wall"] = (0, 5), ["window"] = (3, 1), ["airlock"] = (6, 1), ["back door"] = (12, 10), ["windoor"] = (6, 7), ["counter"] = (10, 7),
+            ["table"] = (2, 4), ["games table"] = (11, 3), ["vending machine"] = (6, 9), ["piano"] = (2, 9), ["jukebox"] = (4, 9),
+            ["disposal unit"] = (13, 9), ["outside"] = (15, 5),
+        };
+        Assert.Empty(free.Where(f => !scene.CanStand(f.Value.Item1, f.Value.Item2)).Select(f => f.Key).ToList());
+        Assert.Empty(refused.Where(f => scene.CanStand(f.Value.Item1, f.Value.Item2)).Select(f => f.Key).ToList());
         Assert.Null(scene.LightProblem);
         Assert.NotNull(scene.Light);
         using var flat = scene.Paint(SKColors.Black);
@@ -381,6 +397,171 @@ public class RoomDrawingTests
         var session = new EditorSession(store);
         await session.LoadForkAsync(TestRooms.Fork, update: false, ct: TestContext.Current.CancellationToken);
         return (session, store);
+    }
+
+    // Things as the game writes their collisions, with no pictures: only where they stand matters.
+    private const string Solids = """
+        - type: entity
+          id: Wall
+          components:
+          - type: Fixtures
+            fixtures:
+              fix1:
+                shape: !type:PhysShapeAabb
+                  bounds: "-0.5,-0.5,0.5,0.5"
+                layer: [ WallLayer ]
+        - type: entity
+          id: Window
+          components:
+          - type: Fixtures
+            fixtures:
+              fix1:
+                shape: !type:PhysShapeAabb {}
+                layer: [ GlassLayer ]
+        - type: entity
+          id: Airlock
+          components:
+          - type: Door
+          - type: Fixtures
+            fixtures:
+              fix1:
+                layer: [ AirlockLayer ]
+        - type: entity
+          id: Windoor
+          components:
+          - type: Door
+          - type: Fixtures
+            fixtures:
+              fix1:
+                shape: !type:PhysShapeAabb
+                  bounds: "-0.49,-0.49,0.49,-0.36"
+                layer: [ GlassAirlockLayer ]
+        - type: entity
+          id: OpenDoor
+          components:
+          - type: Door
+            state: Open
+        - type: entity
+          id: Counter
+          components:
+          - type: Fixtures
+            fixtures:
+              fix1:
+                shape: !type:PhysShapeAabb
+                  bounds: "-0.45,-0.45,0.45,0.45"
+                layer: [ TableLayer, LowImpassable ]
+        - type: entity
+          id: Vending
+          components:
+          - type: Fixtures
+            fixtures:
+              fix1:
+                shape: !type:PhysShapeAabb
+                  bounds: "-0.25,-0.45,0.25,0.45"
+                layer: [ MachineLayer ]
+        - type: entity
+          id: Piano
+          components:
+          - type: Fixtures
+            fixtures:
+              fix1:
+                shape: !type:PhysShapeCircle
+                  radius: 0.45
+                layer: [ Opaque, MidImpassable, BulletImpassable ]
+        - type: entity
+          id: Stool
+          components:
+          - type: Strap
+          - type: Fixtures
+            fixtures:
+              fix1:
+                shape: !type:PhysShapeCircle
+                  radius: 0.2
+                layer: [ TableLayer ]
+        - type: entity
+          id: Carpet
+          components:
+          - type: Physics
+            canCollide: false
+          - type: Fixtures
+            fixtures:
+              fix1:
+                shape: !type:PhysShapeAabb
+                  bounds: "-0.45,-0.45,0.45,0.45"
+                layer: [ WallLayer ]
+        - type: entity
+          id: Lamp
+          components:
+          - type: Fixtures
+            fixtures:
+              fix1:
+                shape: !type:PhysShapeAabb
+                  bounds: "-0.4,0.35,0.4,0.5"
+                layer: [ TabletopMachineLayer ]
+        - type: entity
+          id: Railing
+          components:
+          - type: Fixtures
+            fixtures:
+              fix1:
+                shape: !type:PhysShapeAabb
+                  bounds: "-0.49,-0.49,0.49,-0.25"
+                layer: [ TableLayer ]
+        - type: entity
+          id: Ghostly
+          components:
+          - type: Fixtures
+            fixtures:
+              fix1:
+                hard: false
+                shape: !type:PhysShapeAabb
+                  bounds: "-0.5,-0.5,0.5,0.5"
+                layer: [ WallLayer ]
+        - type: entity
+          id: Pillar
+          components:
+          - type: Fixtures
+            fixtures:
+              fix1:
+                shape: !type:PolygonShape
+                  vertices: [ "-0.3,-0.3", "0.3,-0.3", "0.3,0.3", "-0.3,0.3" ]
+                layer: [ Impassable ]
+        """;
+
+    [Fact]
+    public void A_character_may_stand_on_seats_carpets_lamps_and_floor_but_not_in_walls_windows_doors_or_solid_furniture()
+    {
+        var names = new[] { "Wall", "Window", "Airlock", "Windoor", "OpenDoor", "Counter", "Vending", "Piano", "Stool", "Carpet", "Lamp", "Railing", "Ghostly", "Pillar", "NotInThisFork" };
+        var plan = RoomPlan.Make(Floor(names.Length + 1, 1, string.Concat(names.Select((n, i) => $"- {{ proto: {n}, pos: \"{i}.5,0.5\", rot: {i * 90} }}\n"))),
+            PrototypeIndex.Load([new PrototypeSource("solids.yml", Encoding.UTF8.GetBytes(Solids))]));
+
+        // A closed door fills its doorway however thin its frame; a railing along one edge, a lamp, a
+        // fixture that is not hard and a carpet that collides with nothing leave the square free.
+        Assert.Equal(["Wall", "Window", "Airlock", "Windoor", "Counter", "Vending", "Piano", "Pillar"],
+            names.Where((_, i) => plan.Blocked.Contains((i, 0))));
+    }
+
+    [Fact]
+    public async Task A_scene_lets_a_character_stand_only_on_its_own_squares_that_are_not_blocked()
+    {
+        var (session, _) = await ForkR();
+        await using var _s = session;
+        var scene = await session.RoomAsync(Parse("""
+            id: test
+            stand: "0,0"
+            legend: { f: FloorTest }
+            tiles:
+            - "ff."
+            - "fff"
+            entities:
+            - { proto: TestWall, pos: "0.5,1.5" }
+            - { proto: TestStool, pos: "1.5,1.5" }
+            - { proto: TestCounter, pos: "1.5,0.5" }
+            - { proto: TestCrate, pos: "2.5,0.5" }
+            """), TestContext.Current.CancellationToken);
+
+        Assert.Equal([false, true, false, false, false, true, true],
+            new[] { (0, 1), (1, 1), (2, 1), (1, 0), (-1, 0), (0, 0), (2, 0) }.Select(s => scene.CanStand(s.Item1, s.Item2)));
     }
 
     [Fact]

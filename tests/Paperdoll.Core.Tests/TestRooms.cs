@@ -124,6 +124,11 @@ public static class TestRooms
           - type: IconSmooth
             key: walls
             base: wall
+          - type: Fixtures
+            fixtures:
+              fix1:
+                shape: !type:PhysShapeAabb {}
+                layer: [ WallLayer ]
         - type: entity
           id: TestNewWall
           parent: TestAnchored
@@ -282,6 +287,33 @@ public static class TestRooms
             sprite: Structures/chair.rsi
             state: chair
             noRot: true
+        - type: entity
+          id: TestStool
+          parent: TestAnchored
+          components:
+          - type: Sprite
+            sprite: Structures/chair.rsi
+            state: chair
+          - type: Strap
+          - type: Fixtures
+            fixtures:
+              fix1:
+                shape: !type:PhysShapeCircle
+                  radius: 0.2
+                layer: [ TableLayer ]
+        - type: entity
+          id: TestCounter
+          parent: TestAnchored
+          components:
+          - type: Sprite
+            sprite: Structures/crate.rsi
+            state: crate
+          - type: Fixtures
+            fixtures:
+              fix1:
+                shape: !type:PhysShapeAabb
+                  bounds: "-0.45,-0.45,0.45,0.45"
+                layer: [ TableLayer, LowImpassable ]
         - type: entity
           id: TestSofa
           components:

@@ -200,4 +200,168 @@ public class GroupRoomWindowTests
             return Task.CompletedTask;
         }, new RoomCatalog(new Dictionary<string, Room> { ["bar"] = bar, ["lab"] = lab }, []), new GroupOptions(Layout: GroupLayout.DemoRoom, Room: "lab", Zoom: 2));
     }
+
+    // A room of five by three squares: a wall on the east side, a counter in the north-east and a
+    // stool in the south-east. The doll stands on square (1, 1), the second character west of it.
+    private const string Placing = """
+        id: bar
+        name: Test bar
+        stand: "1,1"
+        legend: { f: FloorTest }
+        tiles:
+        - "fffff"
+        - "fffff"
+        - "fffff"
+        entities:
+        - { proto: TestWall, pos: "4.5,1.5" }
+        - { proto: TestCounter, pos: "3.5,2.5" }
+        - { proto: TestStool, pos: "3.5,0.5" }
+        """;
+
+    private static Task InPlacingRoom(Func<GroupPictureWindow, EditorSession, Task> test) =>
+        InRoom(test, new RoomCatalog(new Dictionary<string, Room> { ["bar"] = Room.TryParse(Placing, out _)! }, []));
+
+    // A point of the room, in tiles, as a point of the window.
+    private static Point Screen(GroupPictureWindow window, float x, float y)
+    {
+        var image = Find<Image>(window, "PictureImage");
+        var (crop, zoom, left) = window.RoomView!.Value;
+        var px = left + (x - crop.MinX) * 32 * zoom;
+        var py = (crop.MaxY - y) * 32 * zoom;
+        return image.TranslatePoint(new Point(px * image.Bounds.Width / window.Picture!.Width, py * image.Bounds.Height / window.Picture.Height), window)!.Value;
+    }
+
+    private static void Click(GroupPictureWindow window, float x, float y, RawInputModifiers modifiers = RawInputModifiers.None)
+    {
+        window.MouseDown(Screen(window, x, y), MouseButton.Left, modifiers);
+        window.MouseUp(Screen(window, x, y), MouseButton.Left, modifiers);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static void Drag(GroupPictureWindow window, (float X, float Y) from, (float X, float Y) to, RawInputModifiers modifiers = RawInputModifiers.None)
+    {
+        window.MouseDown(Screen(window, from.X, from.Y), MouseButton.Left, modifiers);
+        window.MouseMove(Screen(window, to.X, to.Y), modifiers);
+        window.MouseUp(Screen(window, to.X, to.Y), MouseButton.Left, modifiers);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static List<Vector2?> Places(GroupPictureWindow window) => window.Cast.Select(m => m.Place).ToList();
+
+    [Fact]
+    public Task The_whole_room_is_shown_at_first_and_both_characters_stand_round_the_standing_square() => InPlacingRoom((window, _) =>
+    {
+        Assert.Equal(ShareOptions.WholeRoom, new GroupOptions().RoomTiles);
+        Assert.Equal("Whole room", Find<ComboBox>(window, "RoomShownBox").SelectedItem);
+        Assert.Equal([new Vector2(1.5f, 1.5f), new Vector2(0.5f, 1.5f)], Places(window));
+        Assert.Equal("Click a character to pick it, then click a tile or drag to move it. Hold Shift for half squares.",
+            Find<Grid>(window, "RoomPanel").Children.OfType<TextBlock>().Last().Text);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task Clicking_a_square_moves_the_character_picked_there_without_dragging() => InPlacingRoom((window, _) =>
+    {
+        Find<ListBox>(window, "CastList").SelectedIndex = 0;
+        Dispatcher.UIThread.RunJobs();
+
+        Click(window, 2.3f, 0.3f);
+        Assert.Equal([new Vector2(2.5f, 0.5f), new Vector2(0.5f, 1.5f)], Places(window));
+        Assert.Equal(0, Find<ListBox>(window, "CastList").SelectedIndex);
+        // With Shift, the nearest half square.
+        Click(window, 1.9f, 2.4f, RawInputModifiers.Shift);
+        Assert.Equal(new Vector2(2f, 2.5f), window.Cast[0].Place);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task A_character_goes_onto_a_seat_but_never_into_a_wall_solid_furniture_or_outside_the_room() => InPlacingRoom((window, _) =>
+    {
+        Find<ListBox>(window, "CastList").SelectedIndex = 0;
+        Dispatcher.UIThread.RunJobs();
+        var start = window.Cast[0].Place;
+
+        // Clicking the wall or the counter, or moving outside the room, leaves it where it was.
+        Click(window, 4.5f, 1.5f);
+        Click(window, 3.5f, 2.5f);
+        window.MoveSelected(new Vector2(-0.5f, 1.5f));
+        window.MoveSelected(new Vector2(1.5f, 3.5f));
+        Assert.Equal(start, window.Cast[0].Place);
+        // Dragged into the wall, it stays on the last square it could stand on.
+        Drag(window, (1.5f, 1.6f), (4.5f, 1.6f));
+        Assert.Equal(start, window.Cast[0].Place);
+
+        // The stool is a seat: it may sit there.
+        Click(window, 3.5f, 0.5f);
+        Assert.Equal(new Vector2(3.5f, 0.5f), window.Cast[0].Place);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task Dropped_on_another_character_the_two_change_squares_unless_Shift_is_held() => InPlacingRoom((window, _) =>
+    {
+        Drag(window, (1.5f, 1.6f), (0.5f, 1.6f));
+        Assert.Equal([new Vector2(0.5f, 1.5f), new Vector2(1.5f, 1.5f)], Places(window));
+
+        // Clicking a square the other stands on, the two change squares too.
+        Find<ListBox>(window, "CastList").SelectedIndex = 1;
+        Click(window, 0.5f, 0.3f);
+        Assert.Equal(new Vector2(0.5f, 0.5f), window.Cast[1].Place);
+        Drag(window, (0.5f, 0.6f), (0.5f, 1.6f));
+        Assert.Equal([new Vector2(0.5f, 0.5f), new Vector2(0.5f, 1.5f)], Places(window));
+
+        // With Shift, half a square over, the other stays where it is.
+        Drag(window, (0.5f, 0.6f), (1f, 1.6f), RawInputModifiers.Shift);
+        Assert.Equal([new Vector2(1f, 1.5f), new Vector2(0.5f, 1.5f)], Places(window));
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task Reset_positions_puts_everyone_back_round_the_standing_square() => InPlacingRoom((window, _) =>
+    {
+        var start = Places(window);
+        Find<ListBox>(window, "CastList").SelectedIndex = 0;
+        Click(window, 3.5f, 0.5f);
+        Find<ListBox>(window, "CastList").SelectedIndex = 1;
+        Click(window, 0.5f, 2.5f);
+        Assert.NotEqual(start, Places(window));
+
+        Find<Button>(window, "ResetPlacesButton").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(start, Places(window));
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task The_square_under_the_pointer_is_outlined_without_drawing_the_room_again() => InPlacingRoom((window, _) =>
+    {
+        Find<ListBox>(window, "CastList").SelectedIndex = 0;
+        Dispatcher.UIThread.RunJobs();
+        var field = typeof(GroupPictureWindow).GetField("_roomArea", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        var hover = typeof(GroupPictureWindow).GetField("_hoverSquare", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        // The room as drawn with the cast in it, which only a full redraw replaces.
+        object? Area() => field.GetValue(window) is { } area ? area.GetType().GetField("Item6")!.GetValue(area) : null;
+        var drawn = Area();
+        Assert.NotNull(drawn);
+        var image = Find<Image>(window, "PictureImage");
+        var shown = image.Source;
+
+        window.MouseMove(Screen(window, 2.5f, 0.5f));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal((2, 0), ((int X, int Y)?)hover.GetValue(window));
+        Assert.NotSame(shown, image.Source);
+        Assert.Same(drawn, Area());
+        // Within the same square, nothing is drawn again.
+        shown = image.Source;
+        window.MouseMove(Screen(window, 2.7f, 0.2f));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Same(shown, image.Source);
+        // The outline is on what is shown, never on the picture saved.
+        Assert.DoesNotContain(window.Picture!.Pixels, p => p == Amber);
+
+        window.MouseMove(new Point(1, 1));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Null(hover.GetValue(window));
+        return Task.CompletedTask;
+    });
 }

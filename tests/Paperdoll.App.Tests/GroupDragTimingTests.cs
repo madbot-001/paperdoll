@@ -50,7 +50,7 @@ public class GroupDragTimingTests
             var rooms = Core.Rooms.RoomCatalog.Load(null);
             foreach (var (name, options) in new[]
             {
-                ("close, lit, 4x", new GroupOptions(Layout: GroupLayout.DemoRoom, Room: "bar", Zoom: 4)),
+                ("close, lit, 4x", new GroupOptions(Layout: GroupLayout.DemoRoom, Room: "bar", Zoom: 4, RoomTiles: 0)),
                 ("whole room, lit, 4x", new GroupOptions(Layout: GroupLayout.DemoRoom, Room: "bar", Zoom: 4, RoomTiles: ShareOptions.WholeRoom)),
                 ("whole room, lit, 8x", new GroupOptions(Layout: GroupLayout.DemoRoom, Room: "bar", Zoom: 8, RoomTiles: ShareOptions.WholeRoom)),
             })
