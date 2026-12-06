@@ -119,6 +119,9 @@ public class GroupRoomWindowTests
         Assert.Equal(TestRooms.Red, At(window, 1.5f, 1.8f));
         Assert.True(Find<Grid>(window, "RoomPanel").IsVisible);
         Assert.False(Find<Grid>(window, "LineupPanel").IsVisible);
+        // Where each stands is not its place in the list, so the arrows say they move it in the list.
+        Assert.Equal("Move earlier in the cast list", ToolTip.GetTip(Find<Button>(window, "UpButton")));
+        Assert.Equal("Move later in the cast list", ToolTip.GetTip(Find<Button>(window, "DownButton")));
         Assert.Contains("The Test bar demo room around them:", window.FullCredits);
         return Task.CompletedTask;
     });

@@ -41,6 +41,7 @@ public partial class ShareWindow : Window
     // The full credits of the picture as drawn, which name the floor tiles in it.
     private string _fullCredits = "";
     private bool _reading;
+    private readonly ButtonFlash _flash = new();
 
     public ShareWindow() => InitializeComponent();
 
@@ -75,6 +76,7 @@ public partial class ShareWindow : Window
         Redraw();
         Closed += (_, _) =>
         {
+            _flash.StopAll();
             foreach (var side in request.Sides)
                 side.Dispose();
             request.Room?.Picture.Dispose();
@@ -131,6 +133,7 @@ public partial class ShareWindow : Window
                 throw new InvalidOperationException("there is no clipboard to copy to");
             await Clipboard.SetBitmapAsync(_shown);
             StatusText.Text = "Copied. Paste it wherever you want to share it.";
+            _flash.Show(CopyButton, "Copied");
         }
         catch (Exception ex)
         {
@@ -168,6 +171,7 @@ public partial class ShareWindow : Window
                 throw new InvalidOperationException("there is no clipboard to copy to");
             await Clipboard.SetTextAsync(_fullCredits);
             StatusText.Text = "Copied the full sprite credits, to post along with the picture.";
+            _flash.Show(CopyCreditsButton, "Copied");
         }
         catch (Exception ex)
         {

@@ -8,8 +8,8 @@
   <DockPanel Margin="10">
     <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
-        <Button Content="Copy picture" Click="OnCopy" ToolTip.Tip="Copy the picture, to paste wherever you want to share it" />
-        <Button Content="Save as PNG..." Click="OnSave" />
+        <Button Name="CopyButton" Content="Copy picture" Click="OnCopy" ToolTip.Tip="Copy the picture, to paste wherever you want to share it" />
+        <Button Classes="primary" Content="Save as PNG..." Click="OnSave" />
         <Button Content="Close" Width="80" Click="OnClose" IsCancel="True" />
       </StackPanel>
       <TextBlock Name="StatusText" Classes="hint" VerticalAlignment="Center" TextWrapping="Wrap" />
@@ -23,7 +23,7 @@
           </StackPanel>
           <TextBlock Name="CastText" Classes="hint" Text="Cast" VerticalAlignment="Center" />
         </DockPanel>
-        <ListBox Name="CastList" Height="130" SelectionChanged="OnCastSelected" />
+        <ListBox Name="CastList" Height="110" SelectionChanged="OnCastSelected" />
         <Grid ColumnDefinitions="64,*" RowDefinitions="Auto,Auto,Auto,Auto" Margin="0,2,0,0">
           <TextBlock Classes="hint" Text="Name" VerticalAlignment="Center" />
           <TextBox Name="NameBox" Grid.Column="1" TextChanged="OnNameChanged" ToolTip.Tip="The name under the character in the picture; the character's file is not changed" />
@@ -80,7 +80,7 @@
         <CheckBox Name="NamesBox" Content="Names under the characters" IsCheckedChanged="OnOptionChanged"
                   ToolTip.Tip="With tight spacing, and in the demo room, the names go in a line under the picture, left to right" />
         <CheckBox Name="CreditBox" Content="Sprite credit" IsCheckedChanged="OnOptionChanged" />
-        <Button Classes="small" Content="Copy full credits" Click="OnCopyCredits" HorizontalAlignment="Left" Margin="0,4,0,0"
+        <Button Name="CopyCreditsButton" Classes="small" Content="Copy full credits" Click="OnCopyCredits" HorizontalAlignment="Left" Margin="0,4,0,0"
                 ToolTip.Tip="Every sprite in the picture with its licence and authors, to post along with it" />
         <TextBlock Classes="hint" TextWrapping="Wrap" Margin="0,8,0,0"
                    Text="Characters added here are only drawn: their files are not changed." />

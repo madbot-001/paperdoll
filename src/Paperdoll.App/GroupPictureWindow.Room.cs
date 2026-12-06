@@ -1,4 +1,5 @@
 using System.Numerics;
+using Avalonia.Controls;
 using Avalonia.Input;
 using Paperdoll.App.Preview;
 using Paperdoll.Core.Editing;
@@ -65,6 +66,9 @@ public partial class GroupPictureWindow
         LineupPanel.IsVisible = !room;
         BackgroundPanel.IsVisible = !room;
         RoomPanel.IsVisible = room;
+        // In a lineup the cast's order is where each stands; in the room it is only the list's.
+        ToolTip.SetTip(UpButton, room ? "Move earlier in the cast list" : "Move to the left in the picture");
+        ToolTip.SetTip(DownButton, room ? "Move later in the cast list" : "Move to the right in the picture");
     }
 
     // The room's scene, asked for when it is not here yet. The scene is the session's, only
@@ -228,7 +232,7 @@ public partial class GroupPictureWindow
         _picture?.Dispose();
         _picture = GroupPicture.ComposeRoom(drawn.Area, names, _options, words, zoom);
         _roomView = (crop, zoom, (_picture.Width - drawn.Area.Width) / 2);
-        Show(Marked(_picture));
+        ShowPicture();
         var note = _options.Lit && scene.Light == null
             ? scene.LightProblem != null ? $"; drawn flat lit, as the light could not be worked out ({scene.LightProblem})" : "; no lamps light this room, so it is drawn flat lit"
             : "";
@@ -237,28 +241,45 @@ public partial class GroupPictureWindow
         return true;
     }
 
-    // The picture as the window shows it: the selected character's square lit up and a dashed
-    // line round it, which the saved or copied picture never has.
-    private SKBitmap Marked(SKBitmap picture)
+    // The mark round the selected character, on the picture as the window shows it: in the room
+    // its square lit up and a dashed line round it, in a lineup the dashed line alone.
+    private void Mark(SKCanvas canvas)
     {
-        var shown = picture.Copy();
-        if (_roomView is not { } view || CastList.SelectedIndex is var i && (i < 0 || i >= _cast.Count) || _cast[i].Member.Place is not { } place)
-            return shown;
+        if (CastList.SelectedIndex is var i && (i < 0 || i >= _cast.Count))
+            return;
+        if (_lineup is { } lineup && i < lineup.Places.Count)
+        {
+            var slot = lineup.Places[i].Sprite;
+            var sprite = _cast[i].Sprite;
+            var opaque = GroupPicture.Opaque(sprite);
+            var (sx, sy) = (slot.Width / sprite.Width, slot.Height / sprite.Height);
+            var round = new SKRect(slot.Left + opaque.Left * sx, slot.Top + opaque.Top * sy, slot.Left + opaque.Right * sx, slot.Top + opaque.Bottom * sy);
+            round.Inflate(lineup.Zoom, lineup.Zoom);
+            Dashes(canvas, round, lineup.Zoom);
+            return;
+        }
+        if (_roomView is not { } view || _cast[i].Member.Place is not { } place)
+            return;
         var (x, y) = _session!.CastScale(_cast[i].Member);
         var bounds = RoomScene.Bounds(new PlacedCharacter(_cast[i].Sprite, x, y, place));
         var tile = 32f * view.Zoom;
         float Left(float tx) => view.Left + (tx - view.Crop.MinX) * tile;
         float Top(float ty) => (view.Crop.MaxY - ty) * tile;
-        using var canvas = new SKCanvas(shown);
+        canvas.Save();
         canvas.ClipRect(SKRect.Create(view.Left, 0, (view.Crop.MaxX - view.Crop.MinX) * tile, (view.Crop.MaxY - view.Crop.MinY) * tile));
         var square = Square(place);
         using var fill = new SKPaint { Color = Amber.WithAlpha(48) };
         canvas.DrawRect(SKRect.Create(Left(square.X), Top(square.Y + 1), tile, tile), fill);
+        Dashes(canvas, new SKRect(Left(bounds.MinX), Top(bounds.MaxY), Left(bounds.MaxX), Top(bounds.MinY)), view.Zoom);
+        canvas.Restore();
+    }
+
+    private static void Dashes(SKCanvas canvas, SKRect round, int zoom)
+    {
         // A paint does not dispose its path effect.
-        using var dash = SKPathEffect.CreateDash([3f * view.Zoom, 2f * view.Zoom], 0);
-        using var dashes = new SKPaint { Color = Amber, Style = SKPaintStyle.Stroke, StrokeWidth = Math.Max(1, view.Zoom / 2f), PathEffect = dash };
-        canvas.DrawRect(new SKRect(Left(bounds.MinX), Top(bounds.MaxY), Left(bounds.MaxX), Top(bounds.MinY)), dashes);
-        return shown;
+        using var dash = SKPathEffect.CreateDash([3f * zoom, 2f * zoom], 0);
+        using var dashes = new SKPaint { Color = Amber, Style = SKPaintStyle.Stroke, StrokeWidth = Math.Max(1, zoom / 2f), PathEffect = dash };
+        canvas.DrawRect(round, dashes);
     }
 
     // ----- Picking and dragging characters in the picture -----
@@ -295,8 +316,40 @@ public partial class GroupPictureWindow
         return found;
     }
 
+    // The character of a lineup drawn on top at a point of the window: the last in the cast whose picture is not clear there.
+    private int? LineupCharacterAt(PointerEventArgs e)
+    {
+        if (_lineup is not { } lineup || _picture == null || PictureImage.Bounds.Width <= 0)
+            return null;
+        var position = e.GetPosition(PictureImage);
+        var px = (float)(position.X * _picture.Width / PictureImage.Bounds.Width);
+        var py = (float)(position.Y * _picture.Height / PictureImage.Bounds.Height);
+        for (var i = Math.Min(_cast.Count, lineup.Places.Count) - 1; i >= 0; i--)
+        {
+            var place = lineup.Places[i].Sprite;
+            var sprite = _cast[i].Sprite;
+            if (!place.Contains(px, py))
+                continue;
+            var x = (int)((px - place.Left) / place.Width * sprite.Width);
+            var y = (int)((py - place.Top) / place.Height * sprite.Height);
+            if (sprite.GetPixel(Math.Clamp(x, 0, sprite.Width - 1), Math.Clamp(y, 0, sprite.Height - 1)).Alpha > 0)
+                return i;
+        }
+        return null;
+    }
+
     private void OnPicturePressed(object? sender, PointerPressedEventArgs e)
     {
+        if (_lineup != null && e.GetCurrentPoint(PictureImage).Properties.IsLeftButtonPressed)
+        {
+            // A lineup's characters are picked by clicking, not moved: their order places them.
+            if (LineupCharacterAt(e) is { } picked)
+            {
+                CastList.SelectedIndex = picked;
+                e.Handled = true;
+            }
+            return;
+        }
         if (PointAt(e) is not { } point || !e.GetCurrentPoint(PictureImage).Properties.IsLeftButtonPressed || _roomView is not { } view)
             return;
         if (CharacterAt(point) is not { } index)

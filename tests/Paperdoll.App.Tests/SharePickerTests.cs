@@ -12,8 +12,9 @@ using SkiaSharp;
 namespace Paperdoll.App.Tests;
 
 /// <summary>
-/// Making a picture while a species is only previewed in the species picker, on made-up fork "s"
-/// whose humans are red and whose lizards are green, each from a sprite folder of its own.
+/// Making a picture from the main window, also while a species is only previewed in the species
+/// picker, on made-up fork "s" whose humans are red and whose lizards are green, each from a
+/// sprite folder of its own.
 /// </summary>
 public class SharePickerTests
 {
@@ -139,6 +140,31 @@ public class SharePickerTests
             share.Close();
         }
         return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task Copying_the_picture_or_its_credits_says_so_on_the_button_for_a_moment() => OnS(async (window, _) =>
+    {
+        var share = DemoRoomTests.OpenShare(window);
+        try
+        {
+            foreach (var (name, own) in new[] { ("CopyButton", "Copy picture"), ("CopyCreditsButton", "Copy full credits") })
+            {
+                var button = share.FindControl<Button>(name)!;
+                button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                await Task.Delay(50);
+                Dispatcher.UIThread.RunJobs();
+                Assert.Equal("Copied", button.Content);
+                Assert.StartsWith("Copied", share.FindControl<TextBlock>("StatusText")!.Text);
+                share.Close();
+                Assert.Equal(own, button.Content);
+                share = DemoRoomTests.OpenShare(window);
+            }
+        }
+        finally
+        {
+            share.Close();
+        }
     });
 
     [Fact]

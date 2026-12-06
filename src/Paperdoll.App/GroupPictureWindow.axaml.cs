@@ -37,6 +37,9 @@ public partial class GroupPictureWindow : Window
     private bool _reading;
     // Set once the window has closed and let go of its pictures: work still under way then makes no more.
     private bool _closed;
+    // Where the lineup last drawn put each character, to pick one by clicking it; null in the demo room.
+    private GroupPicture.Arrangement? _lineup;
+    private readonly ButtonFlash _flash = new();
 
     public GroupPictureWindow() => InitializeComponent();
 
@@ -81,6 +84,7 @@ public partial class GroupPictureWindow : Window
         Closed += (_, _) =>
         {
             _closed = true;
+            _flash.StopAll();
             foreach (var (_, sprite) in _cast)
                 sprite.Dispose();
             _cast.Clear();
@@ -228,9 +232,8 @@ public partial class GroupPictureWindow : Window
         WarningText.IsVisible = member?.Fixes.Count > 0;
         WarningText.Text = member?.Fixes.Count > 0 ? "⚠ " + Warnings(member) : "";
         _reading = false;
-        // The mark round the selected character in the room moves with the selection.
-        if (_options.Layout == GroupLayout.DemoRoom && _roomView != null && _picture != null)
-            Show(Marked(_picture));
+        // The mark round the selected character moves with the selection.
+        ShowPicture();
     }
 
     // Puts a changed member in place of the selected one, drawing it again only if its picture changes.
@@ -358,16 +361,20 @@ public partial class GroupPictureWindow : Window
         var members = _cast.Select(c => c.Member).ToList();
         var credits = _session.CastCredits(members);
         if (_options.Layout == GroupLayout.DemoRoom && RedrawRoom(credits, PictureTitle))
+        {
+            _lineup = null;
             return;
+        }
         _roomView = null;
         FullCredits = CreditsText(members, credits);
         var figures = _cast.Select(c => new GroupFigure(c.Sprite, _session.CastScale(c.Member), c.Member.Name)).ToList();
         var words = new GroupPicture.Words(PictureTitle, CreditLine(credits));
 
         _picture?.Dispose();
-        _picture = GroupPicture.Compose(figures, _options, words);
-        var zoom = GroupPicture.Arrange(figures, _options, words).Zoom;
-        Show(_picture.Copy());
+        _lineup = GroupPicture.Arrange(figures, _options, words);
+        _picture = GroupPicture.Compose(figures, _lineup, _options);
+        var zoom = _lineup.Zoom;
+        ShowPicture();
         // While the demo room loads, the lineup stands in and says so.
         if (_options.Layout == GroupLayout.DemoRoom && ChosenRoom() != null && _cast.Count > 0)
             return;
@@ -377,11 +384,20 @@ public partial class GroupPictureWindow : Window
               + (zoom < Math.Clamp(_options.Zoom, 1, 16) ? $" (drawn at {zoom}× to stay within {SharePicture.MaxSide} pixels)" : $" ({zoom}×)");
     }
 
-    // Shows a picture in the window, taking it; the one shown before goes.
-    private void Show(SKBitmap picture)
+    // Shows the picture in the window, with the mark round the selected character drawn on what
+    // is shown only, never on the picture saved or copied; the one shown before goes.
+    private void ShowPicture()
     {
-        var shown = FloorCanvas.ToAvalonia(picture);
-        picture.Dispose();
+        if (_picture == null || _closed)
+            return;
+        var shown = FloorCanvas.ToAvalonia(_picture);
+        if (shown is Avalonia.Media.Imaging.WriteableBitmap marked)
+        {
+            using var pixels = marked.Lock();
+            var info = new SKImageInfo(marked.PixelSize.Width, marked.PixelSize.Height, SKColorType.Rgba8888, SKAlphaType.Premul);
+            using var surface = SKSurface.Create(info, pixels.Address, pixels.RowBytes);
+            Mark(surface.Canvas);
+        }
         PictureImage.Source = shown;
         _shown?.Dispose();
         _shown = shown;
@@ -441,6 +457,7 @@ public partial class GroupPictureWindow : Window
             using var clean = FloorCanvas.ToAvalonia(_picture);
             await Clipboard.SetBitmapAsync(clean);
             StatusText.Text = "Copied. Paste it wherever you want to share it.";
+            _flash.Show(CopyButton, "Copied");
         }
         catch (Exception ex)
         {
@@ -478,6 +495,7 @@ public partial class GroupPictureWindow : Window
                 throw new InvalidOperationException("there is no clipboard to copy to");
             await Clipboard.SetTextAsync(FullCredits);
             StatusText.Text = "Copied the full sprite credits, to post along with the picture.";
+            _flash.Show(CopyCreditsButton, "Copied");
         }
         catch (Exception ex)
         {

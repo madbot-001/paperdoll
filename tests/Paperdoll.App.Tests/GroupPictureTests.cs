@@ -1,5 +1,9 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input.Platform;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Paperdoll.App.Preview;
 using Paperdoll.Core.Editing;
 using Paperdoll.Core.Tests;
@@ -200,6 +204,117 @@ public class GroupPictureTests
         $"forkId: x\nversion: 2\nprofile:\n  name: {name}\n  species: {species}\n  age: 30\n  sex: Male\n  gender: Male\n  _jobPriorities:\n    {job}: High\n";
 
     private static T Find<T>(Window window, string name) where T : Control => window.FindControl<T>(name)!;
+
+    // The open character and two more, in a lineup at 2x, without words; the test runs in the window.
+    private static async Task InLineup(Func<GroupPictureWindow, Task> test)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var editor = TestForks.Session();
+        await editor.LoadForkAsync(TestRooms.Fork, update: false, ct: ct);
+        editor.NewCharacter("Human");
+        editor.Edit(f => f.Name = "Open Doll");
+        editor.PreviewJob = "Clerk";
+        var folder = Path.Combine(TestData.Directory, "lineup-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        var files = new[] { "Second Doll", "Third Doll" }.Select(name =>
+        {
+            var path = Path.Combine(folder, name.Replace(' ', '_') + ".yml");
+            File.WriteAllText(path, Character(name, "Human", "Clerk"));
+            return path;
+        }).ToList();
+
+        await HeadlessApp.Session.Dispatch(async () =>
+        {
+            var window = new GroupPictureWindow(editor, editor.CastFromOpen(), new GroupOptions(Zoom: 2, Names: false, Credit: false), _ => { }) { Width = 1040, Height = 640 };
+            window.Show();
+            await window.AddPathsAsync(files);
+            Dispatcher.UIThread.RunJobs();
+            try
+            {
+                await test(window);
+            }
+            finally
+            {
+                window.Close();
+            }
+            return true;
+        }, ct);
+    }
+
+    private static bool Shows(Avalonia.Media.IImage? source, SKColor color)
+    {
+        var bitmap = (Avalonia.Media.Imaging.WriteableBitmap)source!;
+        using var pixels = bitmap.Lock();
+        var bytes = new byte[pixels.RowBytes * pixels.Size.Height];
+        System.Runtime.InteropServices.Marshal.Copy(pixels.Address, bytes, 0, bytes.Length);
+        for (var i = 0; i + 3 < bytes.Length; i += 4)
+        {
+            if (bytes[i] == color.Red && bytes[i + 1] == color.Green && bytes[i + 2] == color.Blue && bytes[i + 3] == 255)
+                return true;
+        }
+        return false;
+    }
+
+    private static readonly SKColor Amber = new(0xD9, 0xA4, 0x41);
+
+    [Fact]
+    public Task Clicking_a_character_in_a_lineup_picks_it_and_marks_it_on_screen_only() => InLineup(window =>
+    {
+        var list = Find<ListBox>(window, "CastList");
+        list.SelectedIndex = -1;
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(Shows(Find<Image>(window, "PictureImage").Source, Amber));
+
+        // The middle of a character's picture, as a point of the window.
+        var layout = (GroupPicture.Arrangement)typeof(GroupPictureWindow).GetField("_lineup", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(window)!;
+        var image = Find<Image>(window, "PictureImage");
+        void Click(int index)
+        {
+            var middle = layout.Places[index].Sprite;
+            var point = image.TranslatePoint(new Avalonia.Point(middle.MidX * image.Bounds.Width / window.Picture!.Width, middle.MidY * image.Bounds.Height / window.Picture.Height), window)!.Value;
+            window.MouseDown(point, Avalonia.Input.MouseButton.Left);
+            window.MouseUp(point, Avalonia.Input.MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        // The open character is the red doll.
+        Click(0);
+
+        Assert.Equal(0, list.SelectedIndex);
+        Assert.Equal("Open Doll", Find<TextBox>(window, "NameBox").Text);
+        Assert.True(Shows(image.Source, Amber));
+        // The picture saved or copied has no mark, and the lineup is as it was.
+        Assert.DoesNotContain(window.Picture!.Pixels, p => p == Amber);
+        Assert.Equal(["Open Doll", "Second Doll", "Third Doll"], window.Cast.Select(m => m.Name));
+
+        // The others draw nothing in this fork: clicking where they stand picks nobody else.
+        Click(1);
+        Assert.Equal(0, list.SelectedIndex);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task Copying_says_so_on_the_button_for_a_moment() => InLineup(async window =>
+    {
+        var copy = Find<Button>(window, "CopyCreditsButton");
+        copy.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        await Task.Delay(50);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal("Copied", copy.Content);
+        Assert.Equal(window.FullCredits, await window.Clipboard!.TryGetTextAsync());
+        window.Close();
+        Assert.Equal("Copy full credits", copy.Content);
+    });
+
+    [Fact]
+    public Task Save_is_the_main_button_and_up_and_down_say_what_they_move_in_each_layout() => InLineup(window =>
+    {
+        Assert.Contains("primary", window.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "Save as PNG...").Classes);
+        Assert.Equal("Move to the left in the picture", ToolTip.GetTip(Find<Button>(window, "UpButton")));
+        Assert.Equal("Move to the right in the picture", ToolTip.GetTip(Find<Button>(window, "DownButton")));
+        return Task.CompletedTask;
+    });
 
     [Fact]
     public async Task A_file_read_after_the_window_closes_adds_and_draws_nothing()

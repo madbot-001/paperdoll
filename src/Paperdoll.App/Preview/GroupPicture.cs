@@ -93,15 +93,18 @@ public static class GroupPicture
         return arranged!;
     }
 
-    // The opaque part of a sprite, in its own pixels; the standing square when it draws nothing.
-    private static SKRect Opaque(SKBitmap sprite)
+    /// <summary>The opaque part of a sprite, in its own pixels; the standing square when it draws nothing.</summary>
+    public static SKRect Opaque(SKBitmap sprite)
     {
         int left = sprite.Width, top = sprite.Height, right = -1, bottom = -1;
-        var pixels = sprite.Pixels;
+        // Read in place: a sprite's pixels are four bytes, alpha last, in every form Paperdoll makes.
+        var bytes = sprite.GetPixelSpan();
+        var inPlace = sprite.BytesPerPixel == 4 && sprite.ColorType is SKColorType.Rgba8888 or SKColorType.Bgra8888;
         for (var y = 0; y < sprite.Height; y++)
         for (var x = 0; x < sprite.Width; x++)
         {
-            if (pixels[y * sprite.Width + x].Alpha == 0)
+            var alpha = inPlace ? bytes[y * sprite.RowBytes + x * 4 + 3] : sprite.GetPixel(x, y).Alpha;
+            if (alpha == 0)
                 continue;
             left = Math.Min(left, x);
             right = Math.Max(right, x);
@@ -263,9 +266,12 @@ public static class GroupPicture
     }
 
     /// <summary>Draws a lineup; the zoom it was drawn at is <see cref="Arrange"/>'s.</summary>
-    public static SKBitmap Compose(IReadOnlyList<GroupFigure> cast, GroupOptions options, Words words)
+    public static SKBitmap Compose(IReadOnlyList<GroupFigure> cast, GroupOptions options, Words words) =>
+        Compose(cast, Arrange(cast, options, words), options);
+
+    /// <summary>Draws a lineup as <see cref="Arrange"/> laid it out for these characters and options, words and all.</summary>
+    public static SKBitmap Compose(IReadOnlyList<GroupFigure> cast, Arrangement layout, GroupOptions options)
     {
-        var layout = Arrange(cast, options, words);
         var zoom = layout.Zoom;
         var transparent = options.Background == ShareBackground.Transparent;
         var picture = new SKBitmap(Math.Max(1, layout.Width), Math.Max(1, layout.Height), SKColorType.Rgba8888, SKAlphaType.Premul);
