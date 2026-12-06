@@ -5,6 +5,7 @@
 // InventorySystem.CanEquip, Copyright (c) 2017-2026 Space Wizards Federation, MIT licence.
 // See THIRD-PARTY-NOTICES.md.
 
+using Paperdoll.Core.Locale;
 using Paperdoll.Core.Prototypes;
 using YamlDotNet.RepresentationModel;
 
@@ -14,7 +15,7 @@ namespace Paperdoll.Core.Outfits;
 /// The fork's wearable clothing, for trying on in the preview: every entity that is not abstract
 /// and has a <c>Clothing</c> component, under each inventory slot its <c>slots</c> flags fit.
 /// </summary>
-public sealed class Wardrobe
+public sealed partial class Wardrobe
 {
     // Slot flags to the inventory slots that take them. LEGS and PREVENTEQUIP have no slot.
     private static readonly Dictionary<string, string[]> FlagSlots = new(StringComparer.OrdinalIgnoreCase)
@@ -44,9 +45,11 @@ public sealed class Wardrobe
     /// <summary>Every wearable item, once each.</summary>
     public IEnumerable<string> Entities() => BySlot.Values.SelectMany(items => items).Distinct(StringComparer.Ordinal);
 
-    public static Wardrobe Build(PrototypeIndex index)
+    public static Wardrobe Build(PrototypeIndex index, FluentStrings? strings = null)
     {
         var bySlot = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        var entries = new Dictionary<string, List<WardrobeItem>>(StringComparer.Ordinal);
+        var categories = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
         // Only entities with clothing somewhere in their parents are worked out in full: there are
         // thousands of entities, and working each out takes most of a second on upstream.
         var hasClothing = new Dictionary<string, bool>(StringComparer.Ordinal);
@@ -54,14 +57,23 @@ public sealed class Wardrobe
         {
             if (!HasClothing(index, prototype.Id, hasClothing, 0) || Clothing(index.Resolve("entity", prototype.Id)) is not { } clothing)
                 continue;
+            WardrobeItem? item = null;
             foreach (var slot in SlotsOf(clothing))
             {
                 if (!bySlot.TryGetValue(slot, out var list))
                     bySlot[slot] = list = [];
                 list.Add(prototype.Id);
+                item ??= ReadItem(index, strings, prototype, categories);
+                if (!entries.TryGetValue(slot, out var rows))
+                    entries[slot] = rows = [];
+                rows.Add(item with { Slot = slot });
             }
         }
-        return new Wardrobe { BySlot = bySlot.ToDictionary(kv => kv.Key, kv => (IReadOnlyList<string>)kv.Value, StringComparer.Ordinal) };
+        return new Wardrobe
+        {
+            BySlot = bySlot.ToDictionary(kv => kv.Key, kv => (IReadOnlyList<string>)kv.Value, StringComparer.Ordinal),
+            ItemsBySlot = entries.ToDictionary(kv => kv.Key, kv => (IReadOnlyList<WardrobeItem>)kv.Value, StringComparer.Ordinal),
+        };
     }
 
     private static bool HasClothing(PrototypeIndex index, string id, Dictionary<string, bool> known, int depth)

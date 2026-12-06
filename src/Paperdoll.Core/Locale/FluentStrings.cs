@@ -12,6 +12,7 @@ namespace Paperdoll.Core.Locale;
 public sealed partial class FluentStrings
 {
     private readonly Dictionary<string, string> _messages = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _attributes = new(StringComparer.Ordinal);
 
     public int Count => _messages.Count;
 
@@ -23,6 +24,7 @@ public sealed partial class FluentStrings
     public void Add(string text)
     {
         string? id = null;
+        string? attribute = null;
         var value = new StringBuilder();
 
         // Many of the forks' files start with a byte order mark, which would hide the first message.
@@ -32,6 +34,7 @@ public sealed partial class FluentStrings
             if (line.Length > 0 && !char.IsWhiteSpace(raw[0]))
             {
                 Finish();
+                id = null;
                 var match = MessageStart().Match(line);
                 if (match.Success)
                 {
@@ -46,6 +49,12 @@ public sealed partial class FluentStrings
                 {
                     // An attribute: the message's own value, if any, has ended.
                     Finish();
+                    var start = AttributeStart().Match(content);
+                    if (start.Success)
+                    {
+                        attribute = start.Groups[1].Value;
+                        value.Append(start.Groups[2].Value.Trim());
+                    }
                     continue;
                 }
                 if (value.Length > 0)
@@ -55,11 +64,17 @@ public sealed partial class FluentStrings
         }
         Finish();
 
+        // Stores what has been read as the message's value, or as the attribute's when one is open.
         void Finish()
         {
             if (id != null && value.Length > 0)
-                _messages[id] = value.ToString();
-            id = null;
+            {
+                if (attribute == null)
+                    _messages[id] = value.ToString();
+                else
+                    _attributes[$"{id}.{attribute}"] = value.ToString();
+            }
+            attribute = null;
             value.Clear();
         }
     }
@@ -67,4 +82,29 @@ public sealed partial class FluentStrings
     // "message-id = value"; terms start with "-" and do not match.
     [GeneratedRegex(@"^([A-Za-z][A-Za-z0-9_-]*)\s*=(.*)$")]
     private static partial Regex MessageStart();
+
+    // ".attribute = value", inside a message.
+    [GeneratedRegex(@"^\.([A-Za-z][A-Za-z0-9_-]*)\s*=(.*)$")]
+    private static partial Regex AttributeStart();
+
+    // A value that is only a reference to another message or attribute: "{ ent-Other.desc }".
+    [GeneratedRegex(@"^\{\s*([A-Za-z][A-Za-z0-9_-]*)(?:\.([A-Za-z][A-Za-z0-9_-]*))?\s*\}$")]
+    private static partial Regex Reference();
+
+    /// <summary>
+    /// An attribute of a message, such as <c>ent-Cap.desc</c> as <c>Attribute("ent-Cap", "desc")</c>;
+    /// null when the fork has none. A value that only points at another message's value or
+    /// attribute (<c>{ ent-Other.desc }</c>) gives what that holds.
+    /// </summary>
+    public string? Attribute(string id, string name)
+    {
+        var text = _attributes.GetValueOrDefault($"{id}.{name}");
+        for (var depth = 0; text != null && depth < 4 && Reference().Match(text.Trim()) is { Success: true } reference; depth++)
+        {
+            text = reference.Groups[2].Success
+                ? _attributes.GetValueOrDefault($"{reference.Groups[1].Value}.{reference.Groups[2].Value}")
+                : _messages.GetValueOrDefault(reference.Groups[1].Value);
+        }
+        return text != null && Reference().IsMatch(text.Trim()) ? null : text;
+    }
 }
