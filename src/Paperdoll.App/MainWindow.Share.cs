@@ -11,6 +11,10 @@ public partial class MainWindow
         if (_loading || _session?.Look == null || _session.File == null)
             return;
         CommitTyping();
+        // A species tried in the picker is only previewed: the picture, its words and its credits
+        // are all of the character itself.
+        if (_picking)
+            EndSpeciesPicker();
         try
         {
             var session = _session;
