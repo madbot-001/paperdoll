@@ -342,7 +342,7 @@
                     <DataGrid Name="WardrobeGrid" IsReadOnly="True" SelectionMode="Single" x:DataType="app:WardrobeRow" SelectionChanged="OnWardrobePicked">
                       <DataGrid.Columns>
                         <DataGridTextColumn Header="Worn" Binding="{Binding Worn}" Width="50" />
-                        <DataGridTextColumn Header="Item" Binding="{Binding Name}" Width="*" MinWidth="130" />
+                        <DataGridTextColumn Header="Item" Binding="{Binding Name}" Width="170" />
                         <DataGridTextColumn Header="Slot" Binding="{Binding SlotText}" Width="84" IsVisible="False" />
                         <DataGridTextColumn Header="Category" Binding="{Binding Category}" Width="86" />
                         <DataGridTextColumn Header="Id" Binding="{Binding Id}" Width="*" MinWidth="120" FontFamily="{StaticResource MonoFont}" />
