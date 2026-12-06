@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Threading;
@@ -140,6 +141,12 @@ public class GroupPictureScreenshotTests
                 }
                 window.FindControl<TextBox>("TitleBox")!.Text = "Last orders";
                 cast.SelectedIndex = 2;
+                Dispatcher.UIThread.RunJobs();
+                // The pointer over an open square, which shows the outline of where a click would put the character picked.
+                var image = window.FindControl<Image>("PictureImage")!;
+                var (crop, zoom, left) = window.RoomView!.Value;
+                var (px, py) = (left + (6.5f - crop.MinX) * 32 * zoom, (crop.MaxY - 4.5f) * 32 * zoom);
+                window.MouseMove(image.TranslatePoint(new Point(px * image.Bounds.Width / window.Picture!.Width, py * image.Bounds.Height / window.Picture.Height), window)!.Value);
                 Dispatcher.UIThread.RunJobs();
                 Save(window, window, name);
                 window.Close();
