@@ -454,8 +454,7 @@ public partial class GroupPictureWindow : Window
             if (Clipboard == null)
                 throw new InvalidOperationException("there is no clipboard to copy to");
             // The picture as saved, without the mark round the selected character.
-            using var clean = FloorCanvas.ToAvalonia(_picture);
-            await Clipboard.SetBitmapAsync(clean);
+            await ClipboardPicture.CopyAsync(Clipboard, _picture);
             StatusText.Text = "Copied. Paste it wherever you want to share it.";
             _flash.Show(CopyButton, "Copied");
         }

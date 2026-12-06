@@ -510,4 +510,42 @@ public class GroupPictureTests
         Assert.Equal("Open Person", editor.File!.Name);
         Assert.Equal("Porter", editor.PreviewJob);
     }
+
+    [Fact]
+    public async Task A_copied_picture_stays_readable_after_the_window_closes_until_another_replaces_it()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await HeadlessApp.Session.Dispatch(async () =>
+        {
+            var window = new Window { Width = 100, Height = 100 };
+            window.Show();
+            var clipboard = window.Clipboard!;
+            using var first = new SKBitmap(8, 8);
+            first.Erase(new SKColor(0xD9, 0xA4, 0x41));
+            using var second = new SKBitmap(8, 8);
+            second.Erase(new SKColor(0x41, 0x90, 0xD9));
+
+            await ClipboardPicture.CopyAsync(clipboard, first);
+            var held = await Avalonia.Input.Platform.ClipboardExtensions.TryGetBitmapAsync(clipboard);
+            Assert.NotNull(held);
+            // X11 reads the bitmap lazily on paste, even after the source window has closed.
+            using (var stream = new MemoryStream())
+            {
+                held.Save(stream, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+                Assert.True(stream.Length > 0);
+            }
+
+            await ClipboardPicture.CopyAsync(clipboard, second);
+            var next = await Avalonia.Input.Platform.ClipboardExtensions.TryGetBitmapAsync(clipboard);
+            Assert.NotNull(next);
+            Assert.Throws<ObjectDisposedException>(() => held.Save(Stream.Null, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default));
+            using (var stream = new MemoryStream())
+            {
+                next.Save(stream, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+                Assert.True(stream.Length > 0);
+            }
+            window.Close();
+            return true;
+        }, ct);
+    }
 }

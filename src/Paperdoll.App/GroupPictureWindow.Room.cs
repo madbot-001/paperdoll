@@ -31,9 +31,11 @@ public partial class GroupPictureWindow
     private (RoomScene Scene, bool Lit, int Zoom, Box Crop, List<PlacedCharacter> Cast, SKBitmap Area)? _roomArea;
     // Where the room lies in the picture: the tiles shown, the zoom and the room's left edge.
     private (Box Crop, int Zoom, int Left)? _roomView;
+    // The four facings in clockwise order, for turning with the wheel or right-click.
+    private static readonly Direction[] Clockwise = [Direction.South, Direction.West, Direction.North, Direction.East];
     // A character being dragged: its place in the cast, where it was taken from it, the view kept
-    // while it moves, and where it stood when the drag began.
-    private (int Index, Vector2 Offset, Box Crop, Vector2 Origin)? _drag;
+    // while it moves, where it stood when the drag began, and whether the user turned it mid-drag.
+    private (int Index, Vector2 Offset, Box Crop, Vector2 Origin, bool Rotated)? _drag;
     // The square under the pointer while nothing is dragged, outlined when a character may go there.
     private (int X, int Y)? _hoverSquare;
 
@@ -394,7 +396,17 @@ public partial class GroupPictureWindow
 
     private void OnPicturePressed(object? sender, PointerPressedEventArgs e)
     {
-        if (_lineup != null && e.GetCurrentPoint(PictureImage).Properties.IsLeftButtonPressed)
+        var buttons = e.GetCurrentPoint(PictureImage).Properties;
+        if (buttons.IsRightButtonPressed || buttons.PointerUpdateKind == PointerUpdateKind.RightButtonPressed)
+        {
+            if (TargetCharacter(e) is { } turned)
+            {
+                TurnCharacter(turned, 1);
+                e.Handled = true;
+            }
+            return;
+        }
+        if (_lineup != null && buttons.IsLeftButtonPressed)
         {
             // A lineup's characters are picked by clicking, not moved: their order places them.
             if (LineupCharacterAt(e) is { } picked)
@@ -404,14 +416,14 @@ public partial class GroupPictureWindow
             }
             return;
         }
-        if (PointAt(e) is not { } point || !e.GetCurrentPoint(PictureImage).Properties.IsLeftButtonPressed || _roomView is not { } view)
+        if (PointAt(e) is not { } point || !buttons.IsLeftButtonPressed || _roomView is not { } view)
             return;
         _hoverSquare = null;
         if (CharacterAt(point) is { } index)
         {
             // A character clicked is picked, and moves with the pointer from where it was taken.
             CastList.SelectedIndex = index;
-            _drag = (index, _cast[index].Member.Place!.Value - point, view.Crop, _cast[index].Member.Place!.Value);
+            _drag = (index, _cast[index].Member.Place!.Value - point, view.Crop, _cast[index].Member.Place!.Value, false);
         }
         else
         {
@@ -420,13 +432,62 @@ public partial class GroupPictureWindow
             var place = Snap(point, e.KeyModifiers);
             if (selected < 0 || selected >= _cast.Count || _cast[selected].Member.Place is not { } from || !CanPlace(place))
                 return;
-            _drag = (selected, Vector2.Zero, view.Crop, place);
-            PlaceAt(selected, from, place, e.KeyModifiers);
-            Sit(selected, e.KeyModifiers);
+            _drag = (selected, Vector2.Zero, view.Crop, place, false);
+            var swapped = PlaceAt(selected, from, place, e.KeyModifiers);
+            if (Square(place) != Square(from))
+            {
+                Sit(selected, e.KeyModifiers);
+                if (swapped is { } other)
+                    Sit(other, e.KeyModifiers);
+            }
         }
         e.Pointer.Capture(PictureImage);
         e.Handled = true;
         Redraw();
+    }
+
+    // The character to turn on a right-click or wheel step: the one being dragged, else the one
+    // under the pointer (picked too), else the one already picked.
+    private int? TargetCharacter(PointerEventArgs e)
+    {
+        if (_drag is { } drag && drag.Index < _cast.Count)
+            return drag.Index;
+        int? under = _lineup != null ? LineupCharacterAt(e) : PointAt(e) is { } point ? CharacterAt(point) : null;
+        if (under is { } picked)
+        {
+            CastList.SelectedIndex = picked;
+            return picked;
+        }
+        return CastList.SelectedIndex is var selected && selected >= 0 && selected < _cast.Count ? selected : null;
+    }
+
+    // Turns a character by quarter-turns clockwise (positive) or counter-clockwise (negative).
+    private void TurnCharacter(int index, int steps)
+    {
+        if (_session == null || index < 0 || index >= _cast.Count || steps == 0)
+            return;
+        var (member, sprite) = _cast[index];
+        var at = Array.IndexOf(Clockwise, member.Facing);
+        var facing = Clockwise[((at < 0 ? 0 : at) + (steps % 4) + 4) % 4];
+        if (facing == member.Facing)
+            return;
+        member = member with { Facing = facing };
+        var drawn = _session.RenderCast(member);
+        sprite.Dispose();
+        _cast[index] = (member, drawn);
+        if (_drag is { } drag && drag.Index == index)
+            _drag = drag with { Rotated = true };
+        RefreshList(CastList.SelectedIndex);
+        Redraw();
+    }
+
+    private void OnPictureWheel(object? sender, PointerWheelEventArgs e)
+    {
+        var steps = e.Delta.Y < 0 ? 1 : e.Delta.Y > 0 ? -1 : 0;
+        if (steps == 0 || TargetCharacter(e) is not { } index)
+            return;
+        TurnCharacter(index, steps);
+        e.Handled = true;
     }
 
     // The place for the pointer at a point: the middle of its square, or with Shift the nearest half square.
@@ -434,13 +495,18 @@ public partial class GroupPictureWindow
         ? new Vector2(MathF.Round(to.X * 2) / 2, MathF.Round(to.Y * 2) / 2)
         : new Vector2(MathF.Floor(to.X) + 0.5f, MathF.Floor(to.Y) + 0.5f);
 
-    // Stands a character at a place; on a whole square another stands on, the two change places.
-    // With Shift, characters may stand as close as they like.
-    private void PlaceAt(int index, Vector2 from, Vector2 place, KeyModifiers modifiers)
+    // Stands a character at a place; on a whole square another stands on, the two change places
+    // and the other's index is returned. With Shift, characters may stand as close as they like.
+    private int? PlaceAt(int index, Vector2 from, Vector2 place, KeyModifiers modifiers)
     {
+        int? swapped = null;
         if (!modifiers.HasFlag(KeyModifiers.Shift) && StandingOn(Square(place), index) is { } other && Square(from) != Square(place))
+        {
             _cast[other] = (_cast[other].Member with { Place = from }, _cast[other].Sprite);
+            swapped = other;
+        }
         _cast[index] = (_cast[index].Member with { Place = place }, _cast[index].Sprite);
+        return swapped;
     }
 
     // A character put on a seat's square, a whole square, turns the seat's way, as one buckled to
@@ -459,7 +525,7 @@ public partial class GroupPictureWindow
         var drawn = _session.RenderCast(member);
         sprite.Dispose();
         _cast[index] = (member, drawn);
-        RefreshList(index);
+        RefreshList(CastList.SelectedIndex);
     }
 
     private void OnPictureMoved(object? sender, PointerEventArgs e)
@@ -487,10 +553,13 @@ public partial class GroupPictureWindow
             return;
         _drag = null;
         e.Pointer.Capture(null);
-        if (drag.Index < _cast.Count && _cast[drag.Index].Member.Place is { } place)
+        if (drag.Index < _cast.Count && _cast[drag.Index].Member.Place is { } place && Square(place) != Square(drag.Origin))
         {
-            PlaceAt(drag.Index, drag.Origin, place, e.KeyModifiers);
-            Sit(drag.Index, e.KeyModifiers);
+            var swapped = PlaceAt(drag.Index, drag.Origin, place, e.KeyModifiers);
+            if (!drag.Rotated)
+                Sit(drag.Index, e.KeyModifiers);
+            if (swapped is { } other)
+                Sit(other, e.KeyModifiers);
         }
         Redraw();
     }

@@ -257,7 +257,7 @@ public class GroupRoomWindowTests
         Assert.Equal(ShareOptions.WholeRoom, new GroupOptions().RoomTiles);
         Assert.Equal("Whole room", Find<ComboBox>(window, "RoomShownBox").SelectedItem);
         Assert.Equal([new Vector2(1.5f, 1.5f), new Vector2(0.5f, 1.5f)], Places(window));
-        Assert.Equal("Click a character to pick it, then click a tile or drag to move it. Hold Shift for half squares.",
+        Assert.Equal("Click a character to pick it, click a tile or drag to move it, right-click or scroll to turn. Hold Shift for half squares.",
             Find<Grid>(window, "RoomPanel").Children.OfType<TextBlock>().Last().Text);
         return Task.CompletedTask;
     });
@@ -386,6 +386,58 @@ public class GroupRoomWindowTests
         Find<ComboBox>(window, "FacingBox").SelectedIndex = 1;
         Dispatcher.UIThread.RunJobs();
         Click(window, 2.4f, 2.4f, RawInputModifiers.Shift);
+        Assert.Equal((new Vector2(2.5f, 2.5f), Direction.North), (window.Cast[0].Place!.Value, window.Cast[0].Facing));
+
+        // Picking a character already on a seat without moving it keeps the facing the user gave it.
+        Click(window, 2.5f, 2.6f);
+        Assert.Equal((new Vector2(2.5f, 2.5f), Direction.North), (window.Cast[0].Place!.Value, window.Cast[0].Facing));
+
+        // Swapping two characters between two seats turns both to face their new seats, keeping the dragged one picked.
+        cast.SelectedIndex = 1;
+        Dispatcher.UIThread.RunJobs();
+        Click(window, 3.5f, 0.5f);
+        Assert.Equal((new Vector2(3.5f, 0.5f), Direction.South), (window.Cast[1].Place!.Value, window.Cast[1].Facing));
+        Drag(window, (3.5f, 0.6f), (2.5f, 2.6f));
+        Assert.Equal((new Vector2(2.5f, 2.5f), Direction.East), (window.Cast[1].Place!.Value, window.Cast[1].Facing));
+        Assert.Equal((new Vector2(3.5f, 0.5f), Direction.South), (window.Cast[0].Place!.Value, window.Cast[0].Facing));
+        Assert.Equal(1, cast.SelectedIndex);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task Right_clicking_or_scrolling_on_the_picture_turns_a_character() => InPlacingRoom((window, _) =>
+    {
+        var cast = Find<ListBox>(window, "CastList");
+        cast.SelectedIndex = 1;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(Direction.South, window.Cast[0].Facing);
+
+        // Right-clicking another character (Cast[0], the opaque TestDoll) picks it and turns it clockwise (South -> West).
+        var first = Screen(window, 1.5f, 1.6f);
+        window.MouseDown(first, MouseButton.Right);
+        window.MouseUp(first, MouseButton.Right);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(0, cast.SelectedIndex);
+        Assert.Equal(Direction.West, window.Cast[0].Facing);
+        Assert.Equal("West", Find<ComboBox>(window, "FacingBox").SelectedItem);
+
+        // Scrolling down turns clockwise (West -> North); scrolling up turns back (North -> West).
+        var open = Screen(window, 2.5f, 0.5f);
+        window.MouseWheel(open, new Avalonia.Vector(0, -1));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(Direction.North, window.Cast[0].Facing);
+        Assert.Equal("North (back)", Find<ComboBox>(window, "FacingBox").SelectedItem);
+        window.MouseWheel(open, new Avalonia.Vector(0, 1));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(Direction.West, window.Cast[0].Facing);
+
+        // Turning with the wheel while dragging onto an east-facing seat keeps the chosen facing on drop.
+        var eastSeat = Screen(window, 2.5f, 2.6f);
+        window.MouseDown(first, MouseButton.Left);
+        window.MouseMove(eastSeat);
+        window.MouseWheel(eastSeat, new Avalonia.Vector(0, -1)); // West -> North
+        window.MouseUp(eastSeat, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
         Assert.Equal((new Vector2(2.5f, 2.5f), Direction.North), (window.Cast[0].Place!.Value, window.Cast[0].Facing));
         return Task.CompletedTask;
     });

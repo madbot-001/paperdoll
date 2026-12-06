@@ -129,9 +129,9 @@ public partial class ShareWindow : Window
     {
         try
         {
-            if (Clipboard == null || _shown == null)
+            if (Clipboard == null || _picture == null)
                 throw new InvalidOperationException("there is no clipboard to copy to");
-            await Clipboard.SetBitmapAsync(_shown);
+            await ClipboardPicture.CopyAsync(Clipboard, _picture);
             StatusText.Text = "Copied. Paste it wherever you want to share it.";
             _flash.Show(CopyButton, "Copied");
         }

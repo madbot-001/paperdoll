@@ -67,7 +67,7 @@
                       ToolTip.Tip="Light the room and the characters by the room's own lamps, as in the game" />
           </DockPanel>
           <TextBlock Grid.Row="3" Grid.ColumnSpan="2" Classes="hint" TextWrapping="Wrap" Margin="0,3,0,0"
-                     Text="Click a character to pick it, then click a tile or drag to move it. Hold Shift for half squares." />
+                     Text="Click a character to pick it, click a tile or drag to move it, right-click or scroll to turn. Hold Shift for half squares." />
         </Grid>
         <Grid ColumnDefinitions="64,*" Margin="0,3,0,0">
           <TextBlock Classes="hint" Text="Size" VerticalAlignment="Center" />
@@ -97,7 +97,7 @@
         <Image Name="PictureImage" Stretch="Uniform" StretchDirection="DownOnly" RenderOptions.BitmapInterpolationMode="HighQuality"
                HorizontalAlignment="Center" VerticalAlignment="Center" Margin="8"
                PointerPressed="OnPicturePressed" PointerMoved="OnPictureMoved" PointerReleased="OnPictureReleased"
-               PointerExited="OnPictureExited" />
+               PointerExited="OnPictureExited" PointerWheelChanged="OnPictureWheel" />
       </DockPanel>
     </Border>
   </DockPanel>
