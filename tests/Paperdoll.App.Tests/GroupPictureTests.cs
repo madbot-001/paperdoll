@@ -53,6 +53,39 @@ public class GroupPictureTests
     }
 
     [Fact]
+    public void The_opaque_part_of_a_sprite_is_read_in_any_pixel_form()
+    {
+        using var figure = Figure(64);
+        // The body and feet, and the tail below the standing square.
+        var expected = new SKRect(16 + 10, 16 + 8, 16 + 25, 16 + 44);
+        Assert.Equal(expected, GroupPicture.Opaque(figure));
+        foreach (var form in new[] { SKColorType.Bgra8888, SKColorType.Rgba16161616 })
+        {
+            using var other = figure.Copy(form);
+            Assert.Equal(expected, GroupPicture.Opaque(other));
+        }
+        // A sprite that draws nothing stands on its square.
+        using var empty = new SKBitmap(48, 48, SKColorType.Rgba8888, SKAlphaType.Premul);
+        empty.Erase(SKColors.Transparent);
+        Assert.Equal(SKRect.Create(8, 8, 32, 32), GroupPicture.Opaque(empty));
+    }
+
+    [Fact]
+    public void A_lineup_laid_out_once_draws_as_one_laid_out_while_drawn()
+    {
+        using var human = Figure();
+        using var winged = Figure(64);
+        var cast = new List<GroupFigure> { new(human, (1f, 1f), "Human"), new(winged, (1.2f, 1.2f), "Winged") };
+        var options = new GroupOptions(Background: ShareBackground.Floor, Zoom: 3);
+        var words = new GroupPicture.Words("Title", "Credit");
+
+        using var once = GroupPicture.Compose(cast, GroupPicture.Arrange(cast, options, words), options);
+        using var drawn = GroupPicture.Compose(cast, options, words);
+
+        Assert.Equal(SharePicture.Png(drawn), SharePicture.Png(once));
+    }
+
+    [Fact]
     public void Characters_of_every_size_stand_on_one_line()
     {
         using var human = Figure();
