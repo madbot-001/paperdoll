@@ -246,6 +246,9 @@ public partial class MainWindow
             AddRow("Height", stack);
         }
 
+        // Right after Identity, so it shows without scrolling in a short window.
+        AddHairSection(session, species);
+
         AddCategory("Colours");
         var rule = session.Content!.Characters.SkinRuleFor(species);
         if (rule.IsUnary)
@@ -261,10 +264,10 @@ public partial class MainWindow
                 Apply(s => s.SetSkin(rule.FromUnary((float)e.NewValue)), keepInspector: true);
                 swatch.Background = Brush(session.Look!.SkinColor);
             };
-            AddRow("Skin tone", panel, $"{species.SkinColoration}: one slider");
+            AddRow("Skin tone", panel, ShowTechnicalDetails ? $"{species.SkinColoration}: one slider" : "One slider");
         }
         else
-            AddRow("Skin", ColorBlock("skin", look.SkinColor, color => s => s.SetSkin(color), l => l.SkinColor), $"{species.SkinColoration}: nearest allowed colour is used");
+            AddRow("Skin", ColorBlock("skin", look.SkinColor, color => s => s.SetSkin(color), l => l.SkinColor), ShowTechnicalDetails ? $"{species.SkinColoration}: nearest allowed colour is used" : "Nearest allowed colour is used");
         var eyes = ColorBlock("eyes", look.EyeColor, color => s => s.SetEyes(color), l => l.EyeColor);
         if (GlowingBox(CharacterInfo.EyeGlowing) is { } eyesGlow)
         {
@@ -275,8 +278,6 @@ public partial class MainWindow
         }
         else
             AddRow("Eyes", eyes);
-
-        AddHairSection(session, species);
 
         AddCategory("Round start");
         var spawnLabels = CharacterRules.SpawnPriorities

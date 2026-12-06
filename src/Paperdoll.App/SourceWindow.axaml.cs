@@ -27,6 +27,9 @@ public partial class SourceWindow : Window
         if (noLauncher != null)
             LauncherHint.Text = noLauncher;
         LauncherReady.IsVisible = launcherReady && noLauncher == null;
+        // The line recommends the launcher, so it is the answer unless another is chosen.
+        if (LauncherReady.IsVisible)
+            LauncherChoice.IsChecked = true;
     }
 
     private void OnContinue(object? sender, RoutedEventArgs e) =>

@@ -312,9 +312,19 @@ public class EditorWorkflowTests
     }
 
     [Fact]
-    public async Task Download_stays_the_default_answer()
+    public async Task Download_is_the_default_answer_unless_the_launcher_is_recommended()
     {
-        Assert.Equal(SourceChoice.Download, await Ask(null, true, _ => { }));
+        Assert.Equal(SourceChoice.Download, await Ask(null, false, _ => { }));
+        Assert.Equal(SourceChoice.Download, await Ask("No SS14 launcher was found on this computer.", true, _ => { }));
+    }
+
+    [Fact]
+    public async Task A_recommended_launcher_is_already_chosen_and_another_choice_still_wins()
+    {
+        Assert.Equal(SourceChoice.Launcher, await Ask(null, true, ask =>
+            Assert.True(ask.FindControl<RadioButton>("LauncherChoice")!.IsChecked)));
+        Assert.Equal(SourceChoice.Download, await Ask(null, true, ask =>
+            ask.FindControl<RadioButton>("DownloadChoice")!.IsChecked = true));
     }
 
     [Fact]

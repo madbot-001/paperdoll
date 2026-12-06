@@ -47,6 +47,25 @@ public class TechnicalDetailsTests
     });
 
     [Fact]
+    public Task The_skin_hint_names_the_prototype_class_only_with_technical_details() => OnWindow(TestForks.A, (window, _) =>
+    {
+        static List<string?> Hints(MainWindow w) => Labels(w).Where(t => t != null && t.Contains("slider", StringComparison.OrdinalIgnoreCase) || t?.Contains("allowed colour") == true).ToList();
+
+        var plain = Hints(window);
+        Assert.Single(plain);
+        Assert.DoesNotContain(":", plain[0]);
+
+        window.ShowTechnicalDetails = true;
+        var technical = Assert.Single(Hints(window));
+        Assert.Contains(": ", technical!);
+        Assert.EndsWith(plain[0]!.ToLowerInvariant()[1..], technical!.ToLowerInvariant());
+
+        window.ShowTechnicalDetails = false;
+        Assert.Equal(plain, Hints(window));
+        return Task.CompletedTask;
+    });
+
+    [Fact]
     public Task An_organ_page_hides_its_entity_and_paths_and_gets_them_back() => OnWindow(TestForks.A, (window, _) =>
     {
         window.ShowPart("Torso");

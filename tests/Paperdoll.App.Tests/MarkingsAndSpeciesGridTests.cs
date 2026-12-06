@@ -282,6 +282,15 @@ public class MarkingsAndSpeciesGridTests
     });
 
     [Fact]
+    public Task Appearance_puts_the_hair_right_after_the_identity_section() => OnP((window, _) =>
+    {
+        var headings = InPage<TextBlock>(window).Select(t => t.Text).Where(t => t is "Identity" or "Hair" or "Colours" or "Round start").Distinct().ToList();
+
+        Assert.Equal(["Identity", "Hair", "Colours", "Round start"], headings);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
     public Task Appearance_shows_hair_on_the_old_model_too() => TabTests.OnWindow(TestForks.D, (window, editor) =>
     {
         editor.AddMarking("Hair", "Hair", "HairShort");
