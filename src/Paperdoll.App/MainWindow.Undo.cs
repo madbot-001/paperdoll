@@ -47,6 +47,7 @@ public partial class MainWindow
         if (_loading || _session?.File == null)
             return;
         CommitTyping();
+        var label = redo ? _session.RedoLabel : _session.UndoLabel;
         if (!(redo ? _session.Redo() : _session.Undo()))
         {
             UpdateUndoState();
@@ -56,6 +57,7 @@ public partial class MainWindow
         _picking = false;
         MarkChanged();
         RefreshAll();
-        SetStatus(redo ? "Did the change again." : "Took back the last change.");
+        // Big edits are named; the rest keep the plain line.
+        SetStatus(label != null ? $"{(redo ? "Redid" : "Undid")} {label}." : redo ? "Did the change again." : "Took back the last change.");
     }
 }

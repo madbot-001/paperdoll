@@ -54,9 +54,19 @@ public partial class MainWindow
     {
         ShowSpeciesChoice();
         AddMarkingButton.IsEnabled = ChosenMarking() != null;
+        ShowAddButtons();
         PickTraitButton.IsEnabled = TraitGrid.SelectedItem != null;
         foreach (var button in JobActions.Children.OfType<Button>())
             button.IsEnabled = JobGrid.SelectedItem != null;
+    }
+
+    // With pictures on a one-marking layer a click swaps, so the buttons that add have no use.
+    private void ShowAddButtons()
+    {
+        var hidden = MarkingsAsGrid && _markingsOneSlot;
+        AddMarkingButton.IsVisible = !hidden;
+        if (_addToLayer != null)
+            _addToLayer.IsVisible = !hidden;
     }
 
     // Pixel art scaled up stays square-edged, as in the preview.

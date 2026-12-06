@@ -21,6 +21,7 @@ public partial class MainWindow
     {
         Inspector.Children.Clear();
         Inspector.RowDefinitions.Clear();
+        _addToLayer = null;
         ClearPageActions();
         // A box taken off the page commits nothing later: what it holds can no longer be seen.
         _pendingTyping = null;
@@ -438,6 +439,9 @@ public partial class MainWindow
         }
     }
 
+    // The button under a layer's markings that opens the list to add from; null when the page has none.
+    private Button? _addToLayer;
+
     private void InspectLayer(OrganInfo organ, string layer)
     {
         var session = _session!;
@@ -466,6 +470,9 @@ public partial class MainWindow
             add.Content = "Swap for another...";
         add.Click += (_, _) => MarkingFilter.Focus();
         AddWide(add);
+        _addToLayer = add;
+        // A click on a picture swaps the marking on a one-marking layer, so the button is not needed.
+        add.IsVisible = !(MarkingsAsGrid && limit is { Limit: 1 });
     }
 
     private void InspectMarking(OrganInfo organ, string layer, int index)
@@ -476,9 +483,12 @@ public partial class MainWindow
         InspectorTitle.Text = $"Marking: {session.MarkingName(entry.Id)}";
 
         AddCategory("Marking");
-        if (MarkingPicture(organ.Category, layer, entry.Id, 64) is { } picture)
-            AddRow("Picture", Crisp(new Image { Source = picture, Width = 64, Height = 64, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(4, 2) }));
-        AddRow("Name", Text(session.MarkingName(entry.Id)));
+        // The picture and the name share a row, so the colours below stay in view.
+        var nameRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(4, 2) };
+        if (MarkingPicture(organ.Category, layer, entry.Id, 48) is { } picture)
+            nameRow.Children.Add(Crisp(new Image { Source = picture, Width = 48, Height = 48 }));
+        nameRow.Children.Add(new TextBlock { Text = session.MarkingName(entry.Id), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
+        AddRow("Name", nameRow);
         if (marking.SexRestriction != null)
             AddRow("Only for", Text(marking.SexRestriction));
 

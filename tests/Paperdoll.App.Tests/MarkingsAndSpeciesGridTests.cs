@@ -817,6 +817,74 @@ public class MarkingsAndSpeciesGridTests
     });
 
     [Fact]
+    public Task Undo_and_redo_name_a_big_edit_and_keep_the_plain_line_for_the_rest() => OnP((window, editor) =>
+    {
+        string Status() => Find<TextBlock>(window, "StatusText").Text!;
+        editor.AddMarking("Head", "Hair", "HairA");
+        editor.Randomize(Core.Characters.RandomParts.All, new Random(3));
+        editor.ChangeSpecies("Lizard");
+        window.ShowTab(Appearance);
+
+        Choose(window, "UndoItem");
+        Assert.Equal("Undid species change.", Status());
+        Choose(window, "UndoItem");
+        Assert.Equal("Undid Random.", Status());
+        Choose(window, "UndoItem");
+        Assert.Equal("Took back the last change.", Status());
+
+        Choose(window, "RedoItem");
+        Assert.Equal("Did the change again.", Status());
+        Choose(window, "RedoItem");
+        Assert.Equal("Redid Random.", Status());
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task Buttons_that_add_are_hidden_on_a_one_marking_layer_shown_as_pictures_only() => OnP((window, editor) =>
+    {
+        static Button? AddLine(MainWindow w) => InPage<Button>(w).FirstOrDefault(b => b.Content as string is "Add a marking..." or "Swap for another...");
+        var add = Find<Button>(window, "AddMarkingButton");
+
+        window.ShowPart("Head/Hair", "Markings");
+        Settle(window);
+        Assert.False(add.IsVisible);
+        Assert.False(AddLine(window)!.IsVisible);
+
+        // The table has no click-to-swap, so there the buttons are needed.
+        ClickButton(Find<Button>(window, "MarkingsListButton"));
+        Assert.True(add.IsVisible);
+        Assert.True(AddLine(window)!.IsVisible);
+        ClickButton(Find<Button>(window, "MarkingsGridButton"));
+        Assert.False(add.IsVisible);
+        Assert.False(AddLine(window)!.IsVisible);
+
+        // A layer that takes several keeps them.
+        window.ShowPart("Torso/Chest", "Markings");
+        Settle(window);
+        Assert.True(add.IsVisible);
+        Assert.True(AddLine(window)!.IsVisible);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task A_marking_page_has_its_picture_and_name_in_one_row_above_the_colours() => OnP((window, editor) =>
+    {
+        editor.AddMarking("Torso", "Chest", "ChestScar");
+        window.ShowPart("Torso/Chest/0", "Markings");
+        Settle(window);
+
+        var name = InPage<TextBlock>(window).Single(t => t.Text == "ChestScar" && t.Parent is StackPanel);
+        var row = (StackPanel)name.Parent!;
+        var picture = Assert.Single(row.Children.OfType<Image>());
+        Assert.Equal((48, 48), (picture.Width, picture.Height));
+        // No row of its own for the picture.
+        Assert.DoesNotContain(InPage<TextBlock>(window), t => t.Text == "Picture");
+        Assert.Single(InPage<ColorSliders>(window));
+        Assert.True(InPage<ColorSliders>(window).Single().Bounds.Bottom < 700, "the sliders are below the fold");
+        return Task.CompletedTask;
+    });
+
+    [Fact]
     public Task Swapping_hair_names_the_hair_it_replaces_not_a_marking_on_another_layer_of_the_head() => OnP((window, editor) =>
     {
         // Worn first, so it comes first among the head's layers.

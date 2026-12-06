@@ -27,6 +27,30 @@ public class UndoTests
     }
 
     [Fact]
+    public async Task Big_edits_have_a_name_that_follows_them_through_undo_and_redo()
+    {
+        await using var session = await Open();
+        Assert.Null(session.UndoLabel);
+
+        session.Edit(f => f.Name = "First Person");
+        Assert.Null(session.UndoLabel);
+        session.Randomize(Characters.RandomParts.All, new Random(1));
+        Assert.Equal("Random", session.UndoLabel);
+        session.ChangeSpecies("Lizard");
+        Assert.Equal("species change", session.UndoLabel);
+
+        Assert.True(session.Undo());
+        Assert.Equal("species change", session.RedoLabel);
+        Assert.Equal("Random", session.UndoLabel);
+        Assert.True(session.Undo());
+        Assert.Equal("Random", session.RedoLabel);
+        Assert.Null(session.UndoLabel);
+        Assert.True(session.Redo());
+        Assert.Equal("Random", session.UndoLabel);
+        Assert.Equal("species change", session.RedoLabel);
+    }
+
+    [Fact]
     public async Task Every_kind_of_edit_can_be_undone_and_redone()
     {
         await using var session = await Open();

@@ -13,8 +13,9 @@ public sealed partial class EditorSession
     public const int UndoLimit = 50;
 
     // The character as it was: its text, the text from before a fork switch if still kept, and
-    // what the rules had changed.
-    private sealed record Snapshot(string Yaml, string? BeforeSwitch, IReadOnlyList<RuleFix> Fixes);
+    // what the rules had changed. The label names the edit this state is the one before (or, in the
+    // redo list, the one after), for edits big enough to be worth naming.
+    private sealed record Snapshot(string Yaml, string? BeforeSwitch, IReadOnlyList<RuleFix> Fixes, string? Label = null);
 
     private readonly List<Snapshot> _undo = [];
     private readonly List<Snapshot> _redo = [];
@@ -24,6 +25,12 @@ public sealed partial class EditorSession
 
     public bool CanUndo => _undo.Count > 0;
     public bool CanRedo => _redo.Count > 0;
+
+    /// <summary>What the next Undo takes back, when that edit has a name (such as "Random"); otherwise null.</summary>
+    public string? UndoLabel => _undo.Count > 0 ? _undo[^1].Label : null;
+
+    /// <summary>What the next Redo does again, when that edit has a name; otherwise null.</summary>
+    public string? RedoLabel => _redo.Count > 0 ? _redo[^1].Label : null;
 
     /// <summary>
     /// Set while the edits made are one tick of a drag: the first starts a step and the rest
@@ -50,16 +57,16 @@ public sealed partial class EditorSession
         _liveOpen = false;
     }
 
-    private Snapshot Snap() => new(RequireFile().ToYaml(), _beforeSwitch, LastFixes);
+    private Snapshot Snap(string? label = null) => new(RequireFile().ToYaml(), _beforeSwitch, LastFixes, label);
 
     // The state to go back to when the edit about to run is undone; null when the edit joins a
     // live run that has its step already.
-    private Snapshot? BeginEdit()
+    private Snapshot? BeginEdit(string? label = null)
     {
         if (_liveOpen && LiveEdit)
             return null;
         EndLiveEdit();
-        return Snap();
+        return Snap(label);
     }
 
     private void EndEdit(Snapshot? before)
@@ -91,7 +98,7 @@ public sealed partial class EditorSession
         var file = CharacterFile.Parse(target.Yaml);
         // Checked first, so a character the rules would not take leaves everything as it was.
         var (_, look) = Checked(file);
-        to.Add(Snap());
+        to.Add(Snap(target.Label));
         from.RemoveAt(from.Count - 1);
         if (to.Count > UndoLimit)
             to.RemoveAt(0);

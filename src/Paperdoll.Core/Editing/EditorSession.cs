@@ -860,10 +860,10 @@ public sealed partial class EditorSession : IAsyncDisposable
         return file.ToYaml();
     }
 
-    /// <summary>Changes the character, then applies the game's rules.</summary>
-    public IReadOnlyList<RuleFix> Edit(Action<CharacterFile> change)
+    /// <summary>Changes the character, then applies the game's rules. A label names a big edit for Undo's message.</summary>
+    public IReadOnlyList<RuleFix> Edit(Action<CharacterFile> change, string? label = null)
     {
-        var before = BeginEdit();
+        var before = BeginEdit(label);
         change(RequireFile());
         _beforeSwitch = null;
         ApplyRules();
@@ -872,10 +872,10 @@ public sealed partial class EditorSession : IAsyncDisposable
     }
 
     /// <summary>Changes the look (markings, colours), then applies the game's rules.</summary>
-    public IReadOnlyList<RuleFix> EditLook(Func<CharacterLook, CharacterLook> change)
+    public IReadOnlyList<RuleFix> EditLook(Func<CharacterLook, CharacterLook> change, string? label = null)
     {
         var file = RequireFile();
-        var before = BeginEdit();
+        var before = BeginEdit(label);
         file.WriteLook(change(Look!), RequireContent().Characters);
         _beforeSwitch = null;
         ApplyRules();
@@ -892,7 +892,7 @@ public sealed partial class EditorSession : IAsyncDisposable
         var species = RequireContent().Characters.Species[speciesId];
         var sex = species.Sexes.Contains(look.Sex) ? look.Sex : species.Sexes[0];
         return new CharacterLook { Species = speciesId, Sex = sex, SkinColor = look.SkinColor, EyeColor = look.EyeColor, Markings = look.Markings };
-    });
+    }, "species change");
 
     /// <summary>Markings that may go on this organ layer for the character's sex, by name.</summary>
     // What each layer offers, worked out once per fork, species, sex, organ and layer: the window
@@ -1223,7 +1223,7 @@ public sealed partial class EditorSession : IAsyncDisposable
             EyeColor = palette.Eyes,
             Markings = parts.HasFlag(RandomParts.Markings) ? randomizer.Markings(species, sex, palette) : current.Markings,
         }, catalog);
-    });
+    }, "Random");
 
     public IReadOnlyList<RuleFix> RandomizeName() => Edit(f =>
         f.Name = RandomName(RequireContent().Characters.Species[Look!.Species], f.Gender));

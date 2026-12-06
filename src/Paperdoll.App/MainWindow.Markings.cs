@@ -23,6 +23,9 @@ public partial class MainWindow
     // The picture chosen on a layer that takes several markings, for Add to layer.
     private string? _markingChoice;
 
+    // Whether the layer shown takes one marking: its pictures swap on a click, so there is nothing to add.
+    private bool _markingsOneSlot;
+
     // The marking chosen to add: the table's row, or the picture.
     private MarkingRow? ChosenMarking() =>
         MarkingGrid.IsVisible ? MarkingGrid.SelectedItem as MarkingRow
@@ -104,6 +107,7 @@ public partial class MainWindow
         var oneLayer = _selected.Layer != null;
         var layerLimit = oneLayer && species.Organs.FirstOrDefault(o => o.Category == _selected.Organ) is { } organ ? session.LimitFor(organ, _selected.Layer!) : null;
         var oneSlot = oneLayer && layerLimit is { Limit: 1 };
+        _markingsOneSlot = oneSlot;
 
         var keys = new List<string>();
         if (oneSlot && layerLimit is { Required: false })
