@@ -112,12 +112,12 @@
             <WrapPanel ItemSpacing="8" LineSpacing="3">
               <StackPanel Orientation="Horizontal" Spacing="4">
                 <TextBlock Classes="hint" Text="Try outfit" />
-                <ComboBox Name="JobBox" Width="130" MinHeight="18" Height="18" Padding="4,0" FontSize="11"
+                <ComboBox Name="JobBox" Width="118" MinHeight="18" Height="18" Padding="4,0" FontSize="11"
                           SelectionChanged="OnJobChosen" ToolTip.Tip="The job whose clothes and loadout to show. This is for the preview only; the Jobs tab sets the character's priorities." />
               </StackPanel>
               <StackPanel Orientation="Horizontal" Spacing="4">
                 <TextBlock Classes="hint" Text="Floor" />
-                <ComboBox Name="FloorBox" Width="92" MinHeight="18" Height="18" Padding="4,0" FontSize="11"
+                <ComboBox Name="FloorBox" Width="108" MinHeight="18" Height="18" Padding="4,0" FontSize="11"
                           SelectionChanged="OnFloorChosen" ToolTip.Tip="One flat colour, station floor plates, or a small room drawn from the fork's sprites">
                   <ComboBoxItem Content="Flat colour" />
                   <ComboBoxItem Content="Station floor" />

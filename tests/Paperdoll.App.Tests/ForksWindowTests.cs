@@ -149,6 +149,42 @@ public sealed class ForksWindowTests : IDisposable
         Assert.Equal([true], reported);
     }
 
+    [Fact]
+    public async Task The_Fork_and_Version_columns_show_the_longest_names_and_versions_whole()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var editor = TestForks.Session();
+        var clipped = await HeadlessApp.Session.Dispatch(async () =>
+        {
+            var window = new ForksWindow(editor, showAdult: true) { Width = 840, Height = 1100 };
+            window.Show();
+            // Its own listing first, so that it does not replace the rows put in below.
+            await (Task)typeof(ForksWindow).GetMethod("RefreshAsync", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+                .Invoke(window, [])!;
+            var grid = NameScopeExtensions.Find<DataGrid>(window, "ForkGrid")!;
+            // Every fork's name (18+ ones with their mark), each with the widest kind of version.
+            grid.ItemsSource = KnownForks.All.Select(f => new ForkRow(f, f.Adult ? $"{f.Name} (18+)" : f.Name, "New", "Yes", "01234567 (launcher)", f.Repository, "2026-11-10")).ToList();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            var found = new List<string>();
+            foreach (var text in grid.GetVisualDescendants().OfType<TextBlock>().Where(t => t.Text is { Length: > 0 } && t.GetVisualAncestors().OfType<DataGridCell>().Any()))
+            {
+                var shown = text.Bounds.Width;
+                text.Measure(Avalonia.Size.Infinity);
+                if (text.DesiredSize.Width > shown + 0.5 && text.Text is "Wizard's Den (upstream)" or "Forky (Funky's successor)" || text.Text is { } t && t.EndsWith("(launcher)") && text.DesiredSize.Width > shown + 0.5)
+                    found.Add($"{text.Text}: needs {text.DesiredSize.Width:0}, has {shown:0}");
+            }
+            var cells = grid.GetVisualDescendants().OfType<TextBlock>().Count(t => t.Text == "Wizard's Den (upstream)" || t.Text == "01234567 (launcher)");
+            window.Close();
+            return (found, cells);
+        }, ct);
+
+        Assert.Empty(clipped.found);
+        Assert.True(clipped.cells >= 2, "the rows were not drawn, so nothing was measured");
+    }
+
     // A made-up clone of a fork's repository, with its remote.
     private string Clone(string origin)
     {

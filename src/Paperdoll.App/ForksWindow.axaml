@@ -29,11 +29,11 @@
     <Border Classes="pane">
     <DataGrid Name="ForkGrid" IsReadOnly="True" SelectionMode="Single" SelectionChanged="OnSelection" DoubleTapped="OnForkDoubleTapped" x:DataType="app:ForkRow">
       <DataGrid.Columns>
-        <DataGridTextColumn Header="Fork" Binding="{Binding Name}" Width="150" />
+        <DataGridTextColumn Header="Fork" Binding="{Binding Name}" Width="185" />
         <DataGridTextColumn Header="Model" Binding="{Binding Model}" Width="52" />
         <DataGridTextColumn Header="Editable" Binding="{Binding Editable}" Width="62" />
         <DataGridTextColumn Header="Source" Binding="{Binding Source}" Width="70" />
-        <DataGridTextColumn Header="Version" Binding="{Binding Commit}" Width="100" />
+        <DataGridTextColumn Header="Version" Binding="{Binding Commit}" Width="144" />
         <DataGridTextColumn Binding="{Binding LastPlayed}" Width="80">
           <DataGridTextColumn.Header>
             <TextBlock Text="Last played"
