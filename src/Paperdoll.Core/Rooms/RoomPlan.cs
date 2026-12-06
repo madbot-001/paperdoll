@@ -63,6 +63,9 @@ public sealed class RoomPlan
     /// <summary>The squares no character may stand on: walls, windows, closed doors and solid furniture (<see cref="Footing"/>).</summary>
     public IReadOnlySet<(int X, int Y)> Blocked { get; init; } = new HashSet<(int X, int Y)>();
 
+    /// <summary>The seats' squares, each with the way its seat is turned, in radians counter-clockwise; the first seat on a square counts.</summary>
+    public IReadOnlyDictionary<(int X, int Y), double> Seats { get; init; } = new Dictionary<(int X, int Y), double>();
+
     public static RoomPlan Make(Room room, PrototypeIndex prototypes)
     {
         var entities = new List<EntityVisual>();
@@ -157,12 +160,15 @@ public sealed class RoomPlan
             .Where(e => prototypes.Resolve("entity", e.Proto) is { } proto && Footing.Blocks(proto))
             .Select(e => ((int)MathF.Floor(e.X), (int)MathF.Floor(e.Y)))
             .ToHashSet();
+        var seats = new Dictionary<(int X, int Y), double>();
+        foreach (var seat in room.Entities.Where(e => prototypes.Resolve("entity", e.Proto) is { } proto && Footing.IsSeat(proto)))
+            seats.TryAdd(((int)MathF.Floor(seat.X), (int)MathF.Floor(seat.Y)), seat.Rotation);
         var roofed = room.Tiles.Where(t => !PrototypeYaml.Bool(prototypes.Resolve("tile", t.Value), "isSpace", false)).Select(t => t.Key).ToHashSet();
 
         return new RoomPlan
         {
             Room = room, Entities = entities, Decals = decals, Edges = edges, RsiFiles = rsiFiles, Pictures = pictures,
-            Lights = lights, Occluders = occluders, LightProblem = lightProblem, Roofed = roofed, Blocked = blocked,
+            Lights = lights, Occluders = occluders, LightProblem = lightProblem, Roofed = roofed, Blocked = blocked, Seats = seats,
         };
     }
 

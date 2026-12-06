@@ -47,13 +47,16 @@ internal static class Footing
         ["FullTileLayer"] = Opaque | HighImpassable | MidImpassable | LowImpassable | BulletImpassable | InteractImpassable,
     };
 
+    /// <summary>Whether the entity is a seat a character may sit on (<c>Strap</c>), which turns one sat on it to face its way.</summary>
+    public static bool IsSeat(YamlMappingNode entity) => PrototypeYaml.Component(entity, "Strap") != null;
+
     /// <summary>
     /// Whether the entity keeps a character off its tile: a closed door, or a fixture that is hard,
     /// collides with a person and covers the tile's middle. A seat (<c>Strap</c>) never does.
     /// </summary>
     public static bool Blocks(YamlMappingNode entity)
     {
-        if (PrototypeYaml.Component(entity, "Strap") != null)
+        if (IsSeat(entity))
             return false;
         // A door, airlock or windoor, closed at round start, fills its doorway however thin its frame.
         if (PrototypeYaml.Component(entity, "Door") != null)

@@ -119,13 +119,13 @@ public class GroupPictureScreenshotTests
                 window.Close();
             }
 
-            // Six characters about the bar: behind it, on two stools, on the stage and in the booth, lit and unlit.
+            // Seven characters about the bar: behind it, on two stools, on the stage, in the booth and at the games table, lit and unlit.
             foreach (var (name, lit) in new[] { ("room-zones", true), ("room-zones-unlit", false) })
             {
                 var window = new GroupPictureWindow(editor, editor.CastFromOpen(), new GroupOptions(Layout: GroupLayout.DemoRoom, Room: "bar", Zoom: 3, Lit: lit), _ => { }, rooms) { Width = 1240, Height = 800 };
                 window.Show();
                 Dispatcher.UIThread.RunJobs();
-                await window.AddPathsAsync(files.Take(5));
+                await window.AddPathsAsync(files.Take(6));
                 var until = DateTime.UtcNow.AddSeconds(60);
                 while (window.RoomView == null && DateTime.UtcNow < until)
                 {
@@ -140,13 +140,24 @@ public class GroupPictureScreenshotTests
                     window.MoveSelected(new System.Numerics.Vector2(zones[i].X, zones[i].Y));
                 }
                 window.FindControl<TextBox>("TitleBox")!.Text = "Last orders";
+                var image = window.FindControl<Image>("PictureImage")!;
+                Point At(float x, float y)
+                {
+                    var (crop, zoom, left) = window.RoomView!.Value;
+                    var (px, py) = (left + (x - crop.MinX) * 32 * zoom, (crop.MaxY - y) * 32 * zoom);
+                    return image.TranslatePoint(new Point(px * image.Bounds.Width / window.Picture!.Width, py * image.Bounds.Height / window.Picture.Height), window)!.Value;
+                }
+                // One more clicked onto the games table's west chair, which turns it to face the table.
+                if (window.Cast.Count > zones.Length)
+                {
+                    cast.SelectedIndex = zones.Length;
+                    window.MouseDown(At(10.5f, 3.3f), Avalonia.Input.MouseButton.Left);
+                    window.MouseUp(At(10.5f, 3.3f), Avalonia.Input.MouseButton.Left);
+                }
                 cast.SelectedIndex = 2;
                 Dispatcher.UIThread.RunJobs();
                 // The pointer over an open square, which shows the outline of where a click would put the character picked.
-                var image = window.FindControl<Image>("PictureImage")!;
-                var (crop, zoom, left) = window.RoomView!.Value;
-                var (px, py) = (left + (6.5f - crop.MinX) * 32 * zoom, (crop.MaxY - 4.5f) * 32 * zoom);
-                window.MouseMove(image.TranslatePoint(new Point(px * image.Bounds.Width / window.Picture!.Width, py * image.Bounds.Height / window.Picture.Height), window)!.Value);
+                window.MouseMove(At(6.5f, 4.5f));
                 Dispatcher.UIThread.RunJobs();
                 Save(window, window, name);
                 window.Close();

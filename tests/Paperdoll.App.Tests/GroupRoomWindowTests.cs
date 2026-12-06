@@ -8,6 +8,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Paperdoll.App.Preview;
 using Paperdoll.Core.Editing;
+using Paperdoll.Core.Rendering;
 using Paperdoll.Core.Rooms;
 using Paperdoll.Core.Tests;
 using SkiaSharp;
@@ -201,8 +202,9 @@ public class GroupRoomWindowTests
         }, new RoomCatalog(new Dictionary<string, Room> { ["bar"] = bar, ["lab"] = lab }, []), new GroupOptions(Layout: GroupLayout.DemoRoom, Room: "lab", Zoom: 2));
     }
 
-    // A room of five by three squares: a wall on the east side, a counter in the north-east and a
-    // stool in the south-east. The doll stands on square (1, 1), the second character west of it.
+    // A room of five by three squares: a wall on the east side, a counter in the north-east, a
+    // stool in the south-east and one turned to face east north of the middle. The doll stands on
+    // square (1, 1), the second character west of it.
     private const string Placing = """
         id: bar
         name: Test bar
@@ -216,6 +218,7 @@ public class GroupRoomWindowTests
         - { proto: TestWall, pos: "4.5,1.5" }
         - { proto: TestCounter, pos: "3.5,2.5" }
         - { proto: TestStool, pos: "3.5,0.5" }
+        - { proto: TestStool, pos: "2.5,2.5", rot: 90 }
         """;
 
     private static Task InPlacingRoom(Func<GroupPictureWindow, EditorSession, Task> test) =>
@@ -362,6 +365,28 @@ public class GroupRoomWindowTests
         window.MouseMove(new Point(1, 1));
         Dispatcher.UIThread.RunJobs();
         Assert.Null(hover.GetValue(window));
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task A_character_put_on_a_seat_turns_the_seat_s_way() => InPlacingRoom((window, _) =>
+    {
+        var cast = Find<ListBox>(window, "CastList");
+        cast.SelectedIndex = 0;
+        Dispatcher.UIThread.RunJobs();
+
+        Click(window, 2.5f, 2.5f);
+        Assert.Equal((new Vector2(2.5f, 2.5f), Direction.East), (window.Cast[0].Place!.Value, window.Cast[0].Facing));
+        Assert.Equal("East", Find<ComboBox>(window, "FacingBox").SelectedItem);
+        Assert.Equal(0, cast.SelectedIndex);
+        // The stool facing south turns it back; moved half a square onto it with Shift, it keeps its facing.
+        Drag(window, (2.5f, 2.6f), (3.5f, 0.6f));
+        Assert.Equal((new Vector2(3.5f, 0.5f), Direction.South), (window.Cast[0].Place!.Value, window.Cast[0].Facing));
+        Click(window, 0.5f, 0.3f);
+        Find<ComboBox>(window, "FacingBox").SelectedIndex = 1;
+        Dispatcher.UIThread.RunJobs();
+        Click(window, 2.4f, 2.4f, RawInputModifiers.Shift);
+        Assert.Equal((new Vector2(2.5f, 2.5f), Direction.North), (window.Cast[0].Place!.Value, window.Cast[0].Facing));
         return Task.CompletedTask;
     });
 }

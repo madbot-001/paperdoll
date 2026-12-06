@@ -422,6 +422,7 @@ public partial class GroupPictureWindow
                 return;
             _drag = (selected, Vector2.Zero, view.Crop, place);
             PlaceAt(selected, from, place, e.KeyModifiers);
+            Sit(selected, e.KeyModifiers);
         }
         e.Pointer.Capture(PictureImage);
         e.Handled = true;
@@ -440,6 +441,25 @@ public partial class GroupPictureWindow
         if (!modifiers.HasFlag(KeyModifiers.Shift) && StandingOn(Square(place), index) is { } other && Square(from) != Square(place))
             _cast[other] = (_cast[other].Member with { Place = from }, _cast[other].Sprite);
         _cast[index] = (_cast[index].Member with { Place = place }, _cast[index].Sprite);
+    }
+
+    // A character put on a seat's square, a whole square, turns the seat's way, as one buckled to
+    // it does in the game: it is parented to the seat with no turn of its own
+    // (Content.Shared/Buckle/SharedBuckleSystem.Buckle.cs, Buckle). It is drawn again only then.
+    private void Sit(int index, KeyModifiers modifiers)
+    {
+        if (modifiers.HasFlag(KeyModifiers.Shift) || _scene is not { } scene || _session == null || index >= _cast.Count
+            || _cast[index].Member.Place is not { } place)
+            return;
+        var (x, y) = Square(place);
+        if (scene.SeatFacing(x, y) is not { } facing || facing == _cast[index].Member.Facing)
+            return;
+        var (member, sprite) = _cast[index];
+        member = member with { Facing = facing };
+        var drawn = _session.RenderCast(member);
+        sprite.Dispose();
+        _cast[index] = (member, drawn);
+        RefreshList(index);
     }
 
     private void OnPictureMoved(object? sender, PointerEventArgs e)
@@ -468,7 +488,10 @@ public partial class GroupPictureWindow
         _drag = null;
         e.Pointer.Capture(null);
         if (drag.Index < _cast.Count && _cast[drag.Index].Member.Place is { } place)
+        {
             PlaceAt(drag.Index, drag.Origin, place, e.KeyModifiers);
+            Sit(drag.Index, e.KeyModifiers);
+        }
         Redraw();
     }
 

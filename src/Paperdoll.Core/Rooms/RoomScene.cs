@@ -153,6 +153,12 @@ public sealed class RoomScene : IDisposable
     /// <summary>The squares no character may stand on, as <see cref="RoomPlan.Blocked"/>.</summary>
     public IReadOnlySet<(int X, int Y)> Blocked { get; init; } = new HashSet<(int X, int Y)>();
 
+    /// <summary>The seats' squares and how each seat is turned, as <see cref="RoomPlan.Seats"/>.</summary>
+    public IReadOnlyDictionary<(int X, int Y), double> Seats { get; init; } = new Dictionary<(int X, int Y), double>();
+
+    /// <summary>The way a character sat on a square faces, as the seat there is turned; null when no seat is there.</summary>
+    public Direction? SeatFacing(int x, int y) => Seats.TryGetValue((x, y), out var rotation) ? SpriteMath.ForState(4, SpriteMath.Positive(rotation)) : null;
+
     /// <summary>Whether a character may stand on a square: one of the room's tiles, not blocked.</summary>
     public bool CanStand(int x, int y) => Room.TileAt(x, y) != null && !Blocked.Contains((x, y));
 
@@ -260,6 +266,7 @@ public sealed class RoomScene : IDisposable
             Entities = entities,
             LightProblem = plan.LightProblem,
             Blocked = plan.Blocked,
+            Seats = plan.Seats,
         };
         // Worked out once, with the pictures, so drawing the room again never does it again.
         if (plan.LightProblem == null && plan.Lights.Count > 0)

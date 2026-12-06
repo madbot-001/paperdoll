@@ -561,13 +561,16 @@ public class RoomDrawingTests
             - "fff"
             entities:
             - { proto: TestWall, pos: "0.5,1.5" }
-            - { proto: TestStool, pos: "1.5,1.5" }
+            - { proto: TestStool, pos: "1.5,1.5", rot: 180 }
             - { proto: TestCounter, pos: "1.5,0.5" }
             - { proto: TestCrate, pos: "2.5,0.5" }
             """), TestContext.Current.CancellationToken);
 
         Assert.Equal([false, true, false, false, false, true, true],
             new[] { (0, 1), (1, 1), (2, 1), (1, 0), (-1, 0), (0, 0), (2, 0) }.Select(s => scene.CanStand(s.Item1, s.Item2)));
+        // One sat on the stool faces its way, turned half round: north.
+        Assert.Equal(Direction.North, scene.SeatFacing(1, 1));
+        Assert.Null(scene.SeatFacing(0, 0));
     }
 
     [Fact]
