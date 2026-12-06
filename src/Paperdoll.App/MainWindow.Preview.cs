@@ -96,6 +96,7 @@ public partial class MainWindow
         if (_session == null)
             return;
         _session.ShowClothes = ClothesBox.IsChecked == true;
+        UpdateWardrobeBox();
         if (!_refreshing)
             RefreshAll();
     }

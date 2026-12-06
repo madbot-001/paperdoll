@@ -287,7 +287,7 @@ public partial class MainWindow : Window
                 return;
             }
             _settle.Stop();
-            WardrobeButton.Classes.Set("on", _session.DressUpShown);
+            WardrobeButton.Classes.Set("on", WardrobeIsOpen());
             WardrobeButton.IsEnabled = _session.DressedJob() != null;
             BuildStrip();
             // The open tab went away (the dressed job did, say): Appearance takes over, or the

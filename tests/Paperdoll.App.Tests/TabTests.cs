@@ -23,9 +23,9 @@ public class TabTests
         await editor.LoadForkAsync(TestForks.A, update: false, ct: ct);
         editor.NewCharacter("Human");
 
-        Assert.Equal([Appearance, Jobs, Markings, Description, Credits, Messages, Source], EditorTabs.Visible(editor, technical: true));
+        Assert.Equal([Appearance, Jobs, Markings, Description, Credits, Messages, Source], EditorTabs.Visible(editor, technical: true, wardrobeOpen: false));
         // Without technical details the Source tab is left out.
-        Assert.Equal([Appearance, Jobs, Markings, Description, Credits, Messages], EditorTabs.Visible(editor, technical: false));
+        Assert.Equal([Appearance, Jobs, Markings, Description, Credits, Messages], EditorTabs.Visible(editor, technical: false, wardrobeOpen: false));
     }
 
     [Fact]
@@ -38,7 +38,7 @@ public class TabTests
 
         // Cybernetics and the character info tabs are Starlight's, which has no Description tab;
         // the Wardrobe shows only while dress-up is on.
-        Assert.Equal(Enum.GetValues<EditorTab>().Except([Cybernetics, IcInfo, OocInfo, Wardrobe]), EditorTabs.Visible(editor, technical: true));
+        Assert.Equal(Enum.GetValues<EditorTab>().Except([Cybernetics, IcInfo, OocInfo, Wardrobe]), EditorTabs.Visible(editor, technical: true, wardrobeOpen: false));
     }
 
     [Fact]
@@ -130,7 +130,7 @@ public class TabTests
     public Task The_window_opens_on_Appearance_with_the_forks_tabs() => OnWindow(TestForks.C, (window, editor) =>
     {
         Assert.Equal(Appearance, window.ShownTab);
-        Assert.Equal(EditorTabs.Visible(editor, window.ShowTechnicalDetails), window.TabsShown);
+        Assert.Equal(EditorTabs.Visible(editor, window.ShowTechnicalDetails, wardrobeOpen: false), window.TabsShown);
         Assert.Equal(window.TabsShown.Cast<object>(), Find<TabStripPanel>(window, "TabStrip").Children.Select(c => c.Tag));
         Assert.Equal(Appearance, Checked(window));
         return Task.CompletedTask;

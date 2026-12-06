@@ -167,7 +167,7 @@ public class TechnicalDetailsTests
     [Fact]
     public Task The_Wardrobe_strip_leaves_Source_out_too_until_technical_details_are_on() => OnWindow(TestForks.W, (window, editor) =>
     {
-        editor.DressUpShown = true;
+        window.ShowWardrobe(true);
         window.ShowTechnicalDetails = true;
         window.ShowTechnicalDetails = false;
 
