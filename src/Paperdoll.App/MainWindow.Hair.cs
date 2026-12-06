@@ -21,7 +21,7 @@ public partial class MainWindow
             var marking = entry != null ? session.Content!.Characters.Markings.GetValueOrDefault(entry.Id) : null;
 
             var picture = new Border { Width = 32, Height = 32, Margin = new Thickness(2, 1, 6, 1), BorderBrush = Brushes.DimGray, BorderThickness = new Thickness(entry == null ? 1 : 0) };
-            if (entry != null && MarkingPicture(organ.Category, layer, entry.Id, 32) is { } image)
+            if (entry != null && InspectorMarkingPicture(organ.Category, layer, entry.Id, 32) is { } image)
                 picture.Child = Crisp(new Image { Source = image });
 
             var name = new TextBlock

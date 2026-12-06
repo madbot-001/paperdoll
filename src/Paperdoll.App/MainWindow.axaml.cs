@@ -25,6 +25,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         SetUpPreview();
+        SetUpCleanup();
         SetUpTables();
         SetUpFiles();
         SetUpTechnicalDetails();
@@ -236,9 +237,9 @@ public partial class MainWindow : Window
             session.PreviewJob = null;
         BuildJobList();
         ShowFloorSettings();
-        BuildPortraits();
         _staleTabs.Add(EditorTab.Appearance);
         ClearLoadoutPictures();
+        Controls.ColorSliders.ClearKept();
         _tab = EditorTab.Appearance;
         _picking = false;
         _lastNode.Clear();
@@ -663,7 +664,13 @@ public sealed record CreditRow(string Rsi, string LicenseText, string Copyright)
     }
 }
 
-public sealed record SpeciesRow(string Id, string Name, Bitmap? Portrait, string Sexes, string Ages, string SkinRule, int Layers, string Size, string Source);
+public sealed record SpeciesRow(string Id, string Name, string Sexes, string Ages, string SkinRule, int Layers, string Size, string Source)
+{
+    /// <summary>Draws the portrait when the table first shows the row.</summary>
+    public Lazy<Bitmap?>? PortraitSource { get; init; }
+
+    public Bitmap? Portrait => PortraitSource?.Value;
+}
 
 public sealed record TraitRow(string Id, string Name, string Category, int Cost, string Picked, string Status, string Source);
 

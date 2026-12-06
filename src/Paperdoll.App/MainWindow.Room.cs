@@ -106,7 +106,8 @@ public partial class MainWindow
     {
         if (_session?.Look == null)
             return;
-        RefreshPreview();
+        // The facings do not show the floor.
+        RefreshMainPreview();
         ShowMessageCount();
         _staleTabs.Add(EditorTab.Credits);
         _staleTabs.Add(EditorTab.Messages);

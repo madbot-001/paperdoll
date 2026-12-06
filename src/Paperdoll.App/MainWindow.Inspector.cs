@@ -19,8 +19,12 @@ public partial class MainWindow
     /// <summary>Fills the inspector for whatever is selected in the explorer.</summary>
     private void BuildInspector()
     {
+        // The old page's pictures are let go once the page that showed them is gone.
+        var oldPictures = _inspectorBitmaps.ToList();
+        _inspectorBitmaps.Clear();
         Inspector.Children.Clear();
         Inspector.RowDefinitions.Clear();
+        DisposeLater(oldPictures);
         _addToLayer = null;
         ClearPageActions();
         // A box taken off the page commits nothing later: what it holds can no longer be seen.
@@ -485,7 +489,7 @@ public partial class MainWindow
         AddCategory("Marking");
         // The picture and the name share a row, so the colours below stay in view.
         var nameRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(4, 2) };
-        if (MarkingPicture(organ.Category, layer, entry.Id, 48) is { } picture)
+        if (InspectorMarkingPicture(organ.Category, layer, entry.Id, 48) is { } picture)
             nameRow.Children.Add(Crisp(new Image { Source = picture, Width = 48, Height = 48 }));
         nameRow.Children.Add(new TextBlock { Text = session.MarkingName(entry.Id), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
         AddRow("Name", nameRow);
@@ -711,8 +715,7 @@ public partial class MainWindow
 
     private void ClearLoadoutPictures()
     {
-        foreach (var picture in _loadoutPictures.Values)
-            picture?.Dispose();
+        DisposeLater(_loadoutPictures.Values.ToList());
         _loadoutPictures.Clear();
     }
 
@@ -912,7 +915,7 @@ public partial class MainWindow
                 colors.Children.Add(glow);
         }
 
-        var picture = new Border { Width = 32, Height = 32, Margin = new Thickness(0, 0, 4, 0), Child = MarkingPicture(organ, layer, entry.Id, 32) is { } image ? Crisp(new Image { Source = image }) : null };
+        var picture = new Border { Width = 32, Height = 32, Margin = new Thickness(0, 0, 4, 0), Child = InspectorMarkingPicture(organ, layer, entry.Id, 32) is { } image ? Crisp(new Image { Source = image }) : null };
         DockPanel.SetDock(picture, Dock.Left);
         row.Children.Add(picture);
 

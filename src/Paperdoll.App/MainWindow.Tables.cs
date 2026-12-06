@@ -288,7 +288,6 @@ public partial class MainWindow
         _speciesRows = session.Selectable().Select(s => new SpeciesRow(
             s.Id,
             session.DisplayName(s),
-            _portraits.GetValueOrDefault(s.Id),
             string.Join(", ", s.Sexes),
             $"{s.MinAge} to {s.MaxAge}",
             s.SkinColoration ?? "",
@@ -300,7 +299,11 @@ public partial class MainWindow
                 Core.Forks.SizeRule.HeightAndWidth => $"{Core.Profiles.CharacterSize.Centimetres(s, s.MinHeight, 1).Height}–{Core.Profiles.CharacterSize.Centimetres(s, s.MaxHeight, 1).Height} cm",
                 _ => "1x",
             },
-            session.SourceOf("species", s.Id) ?? "")).ToList();
+            session.SourceOf("species", s.Id) ?? "")
+        {
+            // The list shows the portraits the grid draws, so each species is drawn once.
+            PortraitSource = new(() => SpeciesPortrait(s.Id)),
+        }).ToList();
         FilterSpecies();
     }
 
@@ -367,6 +370,7 @@ public partial class MainWindow
                 : p.Organ.Category == _selected.Organ && p.Layer == _selected.Layer)
             .ToList();
 
+        var oldRows = _markingRows;
         _markingRows = scope
             .SelectMany(p => session.AvailableMarkings(p.Organ, p.Layer).Select(m => Row(m, p.Organ, p.Layer)))
             .ToList();
@@ -377,6 +381,8 @@ public partial class MainWindow
                 ? $"For every layer of {Words(_selected.Organ)}"
                 : $"For every layer of {session.DisplayName(species)}; pick a layer on the left to narrow";
         FilterMarkings();
+        // The old rows are out of the table now; the pictures they drew are let go.
+        DisposeLater(oldRows.Select(r => r.PictureSource is { IsValueCreated: true } lazy ? lazy.Value : null));
     }
 
     private MarkingRow Row(MarkingInfo marking, OrganInfo organ, string layer)

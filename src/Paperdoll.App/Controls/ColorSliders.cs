@@ -59,6 +59,15 @@ public sealed class ColorSliders : StackPanel
     // hue stays where it was when the page is built again.
     private sealed record Kept(int[] Values, string Color);
     private static readonly Dictionary<(string Key, ColorMode Mode), Kept> KeptByField = [];
+
+    // Enough for every colour field of a character; past it the oldest go, so a long session does not pile them up.
+    private const int MaxKept = 64;
+
+    /// <summary>Forgets the slider positions kept per field, for a different fork or character.</summary>
+    public static void ClearKept() => KeptByField.Clear();
+
+    /// <summary>How many fields have positions kept.</summary>
+    public static int KeptCount => KeptByField.Count;
     private readonly Dictionary<ColorMode, Kept> _kept = [];
 
     private static readonly int[] HsvMaximum = [360, 100, 100];
@@ -164,7 +173,7 @@ public sealed class ColorSliders : StackPanel
                     return;
                 _values[index] = (int)Math.Round(e.NewValue);
                 _movedInDrag |= _dragging;
-                Changed(live: _dragging);
+                Changed(live: _dragging, channel: index);
             };
             // Thumb and track handle the mouse themselves, so their events are seen when handled too.
             row.Slider.AddHandler(PointerPressedEvent, (_, e) => Press(row.Slider, e), RoutingStrategies.Tunnel, handledEventsToo: true);
@@ -348,14 +357,19 @@ public sealed class ColorSliders : StackPanel
         ? new Rgba(a / 255f, b / 255f, c / 255f, alpha)
         : Rgba.FromHsv(a / 360f, b / 100f, c / 100f, alpha);
 
-    private void Changed(bool live)
+    private void Changed(bool live, int channel = -1)
     {
         _color = FromValues(_values[0], _values[1], _values[2], _color.A);
         var kept = new Kept((int[])_values.Clone(), _color.ToHex());
         _kept[_shown] = kept;
         if (Key != null)
+        {
+            if (KeptByField.Count >= MaxKept && !KeptByField.ContainsKey((Key, _shown)))
+                KeptByField.Remove(KeptByField.Keys.First());
             KeptByField[(Key, _shown)] = kept;
-        Show();
+        }
+        // The slider that moved leads to the same colours as before: its track stays.
+        Show(skipTrack: channel);
         Report(_color, live);
     }
 
@@ -399,7 +413,7 @@ public sealed class ColorSliders : StackPanel
         if (value == _values[index])
             return;
         _values[index] = value;
-        Changed(live: false);
+        Changed(live: false, channel: index);
     }
 
     // A number past the range is taken as the nearest end; text that is no number is dropped.
@@ -417,7 +431,7 @@ public sealed class ColorSliders : StackPanel
             return;
         }
         _values[index] = value;
-        Changed(live: false);
+        Changed(live: false, channel: index);
     }
 
     // The hex keeps the colour's alpha, as the game's does when it shows no alpha slider.
@@ -434,14 +448,15 @@ public sealed class ColorSliders : StackPanel
         Report(_color, live: false);
     }
 
-    private void Show()
+    private void Show(int skipTrack = -1)
     {
         _updating = true;
         for (var i = 0; i < 3; i++)
         {
             Rows[i].Slider.Value = _values[i];
             Rows[i].Number.Text = _values[i].ToString(CultureInfo.InvariantCulture);
-            Rows[i].Slider.Background = Track(i);
+            if (i != skipTrack)
+                Rows[i].Slider.Background = Track(i);
         }
         _square.Background = ColorPicker.Brush(_color.WithAlpha(1));
         NameText.Text = _describe(_color) ?? "";

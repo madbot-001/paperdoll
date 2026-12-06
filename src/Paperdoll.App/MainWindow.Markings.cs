@@ -79,12 +79,15 @@ public partial class MainWindow
     // The markings on a layer the character wears, and the one in a one-marking layer.
     private bool InUse(MarkingRow row) => Applied(_session!.Look!, row.OrganCategory, row.LayerKey).Any(e => e.Id == row.Id);
 
-    // Everything that changes how a picture is drawn: the species, sex, skin, eyes, and the colours
-    // of the markings on the organs shown.
+    // Everything that changes how a picture is drawn: the species, sex, skin, the eyes where a marking
+    // here follows them, and the colours of the markings on the organs shown.
     private string LookStamp()
     {
         var look = _session!.Look!;
-        var shows = new System.Text.StringBuilder().Append(_session.Content!.Commit).Append(look.Species).Append(look.Sex).Append(look.SkinColor.ToHex()).Append(look.EyeColor.ToHex());
+        var shows = new System.Text.StringBuilder().Append(_session.Content!.Commit).Append(look.Species).Append(look.Sex).Append(look.SkinColor.ToHex());
+        // The eyes' colour matters only to a marking coloured like the eyes, so nudging it leaves the other pictures be.
+        if (_markingRows.Any(r => r.Coloring.StartsWith("Eyes", StringComparison.Ordinal)))
+            shows.Append(look.EyeColor.ToHex());
         foreach (var (organ, layers) in look.Markings.Where(kv => _selected.Organ == null || kv.Key == _selected.Organ))
         {
             foreach (var (layer, entries) in layers)
@@ -126,12 +129,16 @@ public partial class MainWindow
         // A layer's name goes under each picture only where the pictures are of several layers.
         MarkingTiles.TileHeight = oneLayer ? 88 : 100;
         var stamp = LookStamp();
+        var old = new List<Bitmap?>();
         if (stamp != _tilePicturesFor)
         {
+            old.AddRange(_tilePictures.Values);
             _tilePictures.Clear();
             _tilePicturesFor = stamp;
         }
         MarkingTiles.SetKeys(keys, stamp + "|" + (oneLayer ? "layer" : "many"));
+        // The old pictures go once the tiles that showed them have been replaced.
+        DisposeLater(old);
         if (_markingChoice != null && !_markingTiles.ContainsKey(_markingChoice))
             _markingChoice = null;
         MarkingTiles.SelectedKey = oneSlot ? OneSlotChoice(keys) : _markingChoice;
@@ -192,8 +199,16 @@ public partial class MainWindow
             if (row() is { } marking && _session?.Renderer != null)
             {
                 caption.Text = marking.Name;
-                image.Source = MarkingPreview(marking);
+                if (MarkingPreview(marking) is { } preview)
+                    Replace(image, preview);
             }
+        };
+        // Each showing draws its own picture, so the one shown is let go when the tip closes.
+        tip.DetachedFromVisualTree += (_, _) =>
+        {
+            var shown = image.Source as IDisposable;
+            image.Source = null;
+            shown?.Dispose();
         };
         return tip;
     }

@@ -208,7 +208,7 @@
                         <DataGridTemplateColumn Header="" Width="44" CanUserSort="False">
                           <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate x:DataType="app:SpeciesRow">
-                              <Image Source="{Binding Portrait}" Width="36" Height="36" RenderOptions.BitmapInterpolationMode="None" />
+                              <Image Source="{Binding Portrait}" Width="32" Height="32" RenderOptions.BitmapInterpolationMode="None" />
                             </DataTemplate>
                           </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>

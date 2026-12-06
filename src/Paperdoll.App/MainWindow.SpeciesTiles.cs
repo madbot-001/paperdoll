@@ -23,6 +23,7 @@ public partial class MainWindow
     // shows, not all at once, so the picker opens at once however many species there are.
     private readonly Dictionary<string, Bitmap?> _speciesPictures = [];
     private object? _speciesPicturesFor;
+    private int _speciesPictureSet;
 
     /// <summary>Whether the species show as portraits rather than the table.</summary>
     public bool SpeciesAsGrid => SpeciesTiles.IsVisible;
@@ -102,7 +103,10 @@ public partial class MainWindow
     private void ShowSpeciesTiles(List<SpeciesRow> rows)
     {
         _speciesShown = rows;
-        SpeciesTiles.SetKeys(rows.Select(r => r.Id), _session?.Content?.Commit ?? "");
+        // Another fork's portraits are let go once its tiles replace the old ones.
+        var old = RetireSpeciesPictures();
+        SpeciesTiles.SetKeys(rows.Select(r => r.Id), $"{_session?.Content?.Commit}|{_speciesPictureSet}");
+        DisposeLater(old);
     }
 
     // The button says which species it takes, and the tile chosen follows the row.
@@ -113,6 +117,18 @@ public partial class MainWindow
         UseSpeciesButton.IsEnabled = row != null;
         UseSpeciesButton.Content = row != null ? $"Use {row.Name}" : "Use this species";
         SpeciesTiles.SelectedKey = row?.Id;
+    }
+
+    // Starts a new set of portraits when the fork's content is not the one they were drawn for; returns the old ones.
+    private List<Bitmap?> RetireSpeciesPictures()
+    {
+        if (ReferenceEquals(_speciesPicturesFor, _session?.Content))
+            return [];
+        var old = _speciesPictures.Values.ToList();
+        _speciesPictures.Clear();
+        _speciesPicturesFor = _session?.Content;
+        _speciesPictureSet++;
+        return old;
     }
 
     private Control BuildSpeciesTile(string id)
@@ -145,11 +161,7 @@ public partial class MainWindow
     private Bitmap? SpeciesPortrait(string id)
     {
         var session = _session!;
-        if (!ReferenceEquals(_speciesPicturesFor, session.Content))
-        {
-            _speciesPictures.Clear();
-            _speciesPicturesFor = session.Content;
-        }
+        DisposeLater(RetireSpeciesPictures());
         if (_speciesPictures.TryGetValue(id, out var cached))
             return cached;
         Bitmap? portrait = null;
