@@ -53,4 +53,27 @@ public class GameServersTests
         Assert.Equal(["Busy", "Quiet"], servers.Select(s => s.Name));
         Assert.Equal(40, servers[1].MaxPlayers);
     }
+
+    // Each way the hub marks a server 18+ or not, with different player counts to keep the order checked.
+    private const string TaggedHub = """
+        [{"address":"ss14://tagged.example.org","statusData":{"name":"Tagged","players":10,"tags":["rp:med","18+"]},"inferredTags":[]},
+         {"address":"ss14://yes.example.org","statusData":{"name":"Says yes","players":30,"tags":["18+:yes","lang:en"]},"inferredTags":[]},
+         {"address":"ss14://named.example.org","statusData":{"name":"[18+] Named","players":20,"tags":["lang:en"]},"inferredTags":["18+","rp:low"]},
+         {"address":"ss14://upper.example.org","statusData":{"name":"Upper case","players":5,"tags":["18+:TRUE"]},"inferredTags":[]},
+         {"address":"ss14://no.example.org","statusData":{"name":"Says no","players":40,"tags":["18+:false","rp:high"]},"inferredTags":[]},
+         {"address":"ss14://none.example.org","statusData":{"name":"No tags","players":1},"inferredTags":[]},
+         {"address":"ss14://odd.example.org","statusData":{"name":"Odd tags","players":2,"tags":[5,null,"18+:no"]},"inferredTags":"18+"}]
+        """;
+
+    [Fact]
+    public void Servers_the_hub_tags_18_plus_are_marked_in_every_way_it_says_so_and_the_order_is_kept()
+    {
+        using var doc = JsonDocument.Parse(TaggedHub);
+
+        var servers = GameServers.ReadHub(doc.RootElement);
+
+        Assert.Equal(["Says no", "Says yes", "[18+] Named", "Tagged", "Upper case", "Odd tags", "No tags"], servers.Select(s => s.Name));
+        Assert.Equal(["Says yes", "[18+] Named", "Tagged", "Upper case"], servers.Where(s => s.Adult).Select(s => s.Name));
+        Assert.Equal(["Says no", "Odd tags", "No tags"], servers.Where(s => !s.Adult).Select(s => s.Name));
+    }
 }

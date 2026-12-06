@@ -358,6 +358,30 @@ public sealed class LauncherSourceTests : IDisposable
         { "state", "has a state named" },
     };
 
+    [Fact]
+    public async Task A_launcher_copy_is_matched_to_a_server_on_its_own_commit_and_the_check_says_the_same_before_it_is_tried()
+    {
+        var launcher = NewLauncher();
+        launcher.AddBuild("w", TestGameFolders.Commit, Monday, TestLauncher.Build("w"));
+        var (session, store, _) = NewSession();
+        await using var _s = session;
+        session.Use(await session.PrepareFromSourceAsync(TestForks.W, ForkSource.FromLauncher(launcher.Folder), null, ct: Ct));
+        var versions = await store.CommitsAsync(Ct);
+        var other = new string('f', 40);
+        ForkInfo? Find(string id) => id == "w" ? TestForks.W : null;
+
+        var same = Servers.ServerMatch.Check(new Servers.ServerBuild("w", TestGameFolders.Commit, null), session.SourceOf, versions, Find);
+        var different = Servers.ServerMatch.Check(new Servers.ServerBuild("w", other, null), session.SourceOf, versions, Find);
+
+        Assert.True(same.CanMatch);
+        Assert.Equal(Servers.LocalCopy.SameBuild, same.Copy);
+        Assert.Equal(session.Content!.Commit, await store.SyncToCommitAsync(TestForks.W, TestGameFolders.Commit, Ct));
+        Assert.Equal(Servers.ServerMatchProblem.LauncherBuild, different.Problem);
+        var refused = await Assert.ThrowsAsync<LauncherException>(() => store.SyncToCommitAsync(TestForks.W, other, Ct));
+        Assert.Contains("is a copy of the SS14 launcher's 01234567 (launcher), not of the server's version ffffffff", refused.Message);
+        Assert.Contains("is a copy of the SS14 launcher's 01234567 (launcher), not of the server's version ffffffff", different.Reason);
+    }
+
     [Theory]
     [MemberData(nameof(BadBuilds))]
     public async Task A_bad_build_stops_the_copy_with_a_reason_keeping_nothing_of_it_and_the_copy_from_before(string bad, string why)

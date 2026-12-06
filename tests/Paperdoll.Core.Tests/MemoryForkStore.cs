@@ -93,9 +93,13 @@ public sealed class MemoryForkStore : IForkStore
         return Task.FromResult(_commits[fork.Id] = commit);
     }
 
+    /// <summary>Each commit a fork was moved to by id.</summary>
+    public List<string> SyncedToCommits { get; } = [];
+
     public Task<string> SyncToCommitAsync(ForkInfo fork, string commit, CancellationToken ct = default)
     {
         Starting();
+        SyncedToCommits.Add(commit);
         return Task.FromResult(_commits[fork.Id] = commit);
     }
 

@@ -247,12 +247,14 @@ public class EditorWorkflowTests
     });
 
     [Fact]
-    public Task The_toolbar_has_Save_beside_Open_and_Export_and_Match_server_beside_the_fork() => TabTests.OnWindow(TestForks.A, (window, _) =>
+    public Task The_toolbar_has_Save_beside_Open_and_Export_and_one_Forks_button_beside_the_fork() => TabTests.OnWindow(TestForks.A, (window, _) =>
     {
         var toolbar = Find<Border>(window, "Toolbar").GetVisualDescendants().OfType<Button>().Select(b => b.Content as string).ToList();
 
         Assert.Equal(["Open...", "Save", "Export..."], toolbar.Skip(toolbar.IndexOf("Open...")).Take(3));
-        Assert.Equal(["Update", "Match server...", "Forks..."], toolbar.Skip(toolbar.IndexOf("Update")).Take(3));
+        Assert.Equal(["Update", "Forks..."], toolbar.Skip(toolbar.IndexOf("Update")).Take(2));
+        Assert.DoesNotContain("Match server...", toolbar);
+        Assert.Equal("Choose a fork, match a server, or manage downloads", ToolTip.GetTip(Find<Border>(window, "Toolbar").GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "Forks...")) as string);
         Assert.Equal(["Random", "▾", "Undo"], toolbar.Skip(toolbar.IndexOf("Random")).Take(3));
         Assert.Contains("click Import", ToolTip.GetTip(Find<Button>(window, "ExportButton")) as string);
         return Task.CompletedTask;

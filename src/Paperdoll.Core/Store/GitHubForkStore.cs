@@ -17,6 +17,12 @@ public sealed class GitHubRateLimitException(DateTimeOffset? resetsAt)
     public DateTimeOffset? ResetsAt { get; } = resetsAt;
 }
 
+/// <summary>How far apart two commits of a fork are, as GitHub counts them.</summary>
+/// <param name="Status">GitHub's word for it: <c>ahead</c>, <c>behind</c>, <c>diverged</c> or <c>identical</c>, from the first commit's side.</param>
+/// <param name="AheadBy">The commits the second has that the first lacks.</param>
+/// <param name="BehindBy">The commits the first has that the second lacks.</param>
+public sealed record CommitDistance(string Status, int AheadBy, int BehindBy);
+
 /// <summary>
 /// The backup store for when the git program is missing. Lists folders through the GitHub API
 /// and downloads files from raw.githubusercontent.com, keeping each file under its git object id.
@@ -83,6 +89,42 @@ public sealed class GitHubForkStore : IForkStore
         await SaveForkAsync(fork.Id, record with { Repository = fork.Repository, Branch = fork.Branch, Commit = commit }, ct);
         File.Delete(PendingPath(fork.Id));
         return commit;
+    }
+
+    /// <summary>How long asking GitHub how far apart two commits are may take.</summary>
+    public TimeSpan CompareTimeout { get; init; } = TimeSpan.FromSeconds(5);
+
+    /// <summary>
+    /// How far a fork's commit <paramref name="server"/> is from <paramref name="local"/>: the commits
+    /// the server's has that the copy lacks, and the other way round. Only a hint, so any failure
+    /// (offline, out of requests, a commit GitHub does not hold, too slow) gives null; only
+    /// <paramref name="ct"/> being cancelled throws.
+    /// </summary>
+    public async Task<CommitDistance?> CompareCommitsAsync(ForkInfo fork, string local, string server, CancellationToken ct = default)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(CompareTimeout);
+        try
+        {
+            // per_page=1: only the counts are read, not the commits.
+            using var request = ApiRequest($"repos/{fork.Repository}/compare/{Uri.EscapeDataString(local)}...{Uri.EscapeDataString(server)}?per_page=1");
+            request.Headers.Accept.ParseAdd("application/vnd.github+json");
+            using var response = await _http.SendAsync(request, limit.Token);
+            if (!response.IsSuccessStatusCode)
+                return null;
+            using var doc = JsonDocument.Parse(await response.Content.ReadAsStreamAsync(limit.Token));
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object
+                || !root.TryGetProperty("status", out var status) || status.ValueKind != JsonValueKind.String
+                || !root.TryGetProperty("ahead_by", out var ahead) || ahead.ValueKind != JsonValueKind.Number || !ahead.TryGetInt32(out var aheadBy)
+                || !root.TryGetProperty("behind_by", out var behind) || behind.ValueKind != JsonValueKind.Number || !behind.TryGetInt32(out var behindBy))
+                return null;
+            return new CommitDistance(status.GetString()!, aheadBy, behindBy);
+        }
+        catch (Exception e) when (!ct.IsCancellationRequested && e is HttpRequestException or OperationCanceledException or JsonException or IOException)
+        {
+            return null;
+        }
     }
 
     public async Task<string?> CommitOfAsync(string forkId, CancellationToken ct = default) =>

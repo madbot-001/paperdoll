@@ -71,8 +71,7 @@
         <TextBlock Classes="hint" Text="Fork" Margin="2,0,6,0" />
         <ComboBox Name="ForkBox" Width="180" SelectionChanged="OnForkChosen" />
         <Button Classes="tool" Content="Update" Click="OnUpdateFork" ToolTip.Tip="Download the fork's newest version" />
-        <Button Classes="tool" Content="Match server..." Click="OnMatchServer" ToolTip.Tip="Match the fork to the version a server runs" />
-        <Button Classes="tool" Content="Forks..." Click="OnForks" ToolTip.Tip="Download, open or remove forks" />
+        <Button Classes="tool" Content="Forks..." Click="OnForks" ToolTip.Tip="Choose a fork, match a server, or manage downloads" />
       </WrapPanel>
     </Border>
 

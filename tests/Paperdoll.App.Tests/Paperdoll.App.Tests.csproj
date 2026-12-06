@@ -24,6 +24,7 @@
     <Compile Include="..\Paperdoll.Core.Tests\TestRooms.cs" Link="Shared\TestRooms.cs" />
     <Compile Include="..\Paperdoll.Core.Tests\TestGameFolders.cs" Link="Shared\TestGameFolders.cs" />
     <Compile Include="..\Paperdoll.Core.Tests\TestLauncher.cs" Link="Shared\TestLauncher.cs" />
+    <Compile Include="..\Paperdoll.Core.Tests\StubHttp.cs" Link="Shared\StubHttp.cs" />
   </ItemGroup>
   <!-- The made-up character used by default in GitHub / README screenshots. -->
   <ItemGroup>

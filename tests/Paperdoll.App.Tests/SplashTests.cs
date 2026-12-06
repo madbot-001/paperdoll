@@ -195,19 +195,20 @@ public class SplashTests
     }
 
     [Fact]
-    public async Task Match_a_server_goes_on_to_the_servers_and_asks_again_when_none_is_chosen()
+    public async Task Match_a_server_goes_on_to_the_Match_a_server_tab_and_asks_again_when_none_is_chosen()
     {
-        await using var editor = new EditorSession(new SourcedForkStore(new MemoryForkStore()));
+        await using var editor = new FakeServers().Session();
         await OnStart(() => Task.FromResult(editor), async (window, _) =>
         {
             DemoRoomTests.WaitFor(() => window.OwnedWindows.OfType<SourceWindow>().Any());
             var ask = window.OwnedWindows.OfType<SourceWindow>().Single();
             Find<RadioButton>(ask, "ServerChoice").IsChecked = true;
             Click(Find<Button>(ask, "ContinueButton"));
-            DemoRoomTests.WaitFor(() => window.OwnedWindows.OfType<ServersWindow>().Any());
+            DemoRoomTests.WaitFor(() => window.OwnedWindows.OfType<ForksWindow>().Any());
 
-            // Closing the list of servers without choosing one goes back to the question.
-            window.OwnedWindows.OfType<ServersWindow>().Single().Close();
+            // The Forks window opens on its Match a server tab; closing it without choosing goes back to the question.
+            Assert.Equal(ForksTab.Servers, window.OwnedWindows.OfType<ForksWindow>().Single().Tab);
+            window.OwnedWindows.OfType<ForksWindow>().Single().Close();
             DemoRoomTests.WaitFor(() => window.OwnedWindows.OfType<SourceWindow>().Any());
             Assert.Null(editor.Fork);
             window.OwnedWindows.OfType<SourceWindow>().Single().Close();

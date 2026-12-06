@@ -79,7 +79,8 @@ public class KeyboardAndContrastTests
             var copy = window.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "Copy picture");
             Assert.NotEqual(Color.Parse("#2F5F91"), ColourOf(Face(copy).Background));
         });
-        await OnShown(() => new ServersWindow(), window => Assert.Contains("primary", window.FindControl<Button>("MatchButton")!.Classes));
+        await using var editor = new FakeServers().Session();
+        await OnShown(() => new ForksWindow(editor, initialTab: ForksTab.Servers), window => Assert.Contains("primary", window.FindControl<Button>("MatchButton")!.Classes));
         await OnShown(() => new SourceWindow(null), window => Assert.Contains("primary", window.FindControl<Button>("ContinueButton")!.Classes));
     }
 
@@ -94,7 +95,8 @@ public class KeyboardAndContrastTests
     [Fact]
     public async Task A_button_reached_by_the_keyboard_shows_a_blue_edge_the_mouse_alone_does_not_draw()
     {
-        await OnShown(() => new ServersWindow(), window =>
+        await using var editor = new FakeServers().Session();
+        await OnShown(() => new ForksWindow(editor, initialTab: ForksTab.Servers), window =>
         {
             var close = window.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "Close");
             close.Focus(NavigationMethod.Pointer);
@@ -241,7 +243,8 @@ public class KeyboardAndContrastTests
     public async Task Escape_closes_the_dialogs_that_only_close()
     {
         await using var editor = TestForks.Session();
-        var windows = new Func<Window>[] { () => new AboutWindow(), () => new ServersWindow(), () => new ShareWindow(), () => new FilesWindow(editor, "a", "b", () => { }), () => new ForksWindow(editor) };
+        await using var servers = new FakeServers().Session();
+        var windows = new Func<Window>[] { () => new AboutWindow(), () => new ForksWindow(servers, initialTab: ForksTab.Servers), () => new ShareWindow(), () => new FilesWindow(editor, "a", "b", () => { }), () => new ForksWindow(editor) };
         foreach (var create in windows)
         {
             var closed = false;
@@ -258,11 +261,19 @@ public class KeyboardAndContrastTests
     }
 
     [Fact]
-    public async Task Enter_is_Open_in_the_forks_window_and_Match_in_the_servers_window()
+    public async Task Enter_is_Open_on_the_Forks_tab_and_Match_on_the_Match_a_server_tab()
     {
-        await using var editor = TestForks.Session();
-        await OnShown(() => new ForksWindow(editor), w => Assert.True(w.FindControl<Button>("OpenButton")!.IsDefault));
-        await OnShown(() => new ServersWindow(), w => Assert.True(w.FindControl<Button>("MatchButton")!.IsDefault));
+        await using var editor = new FakeServers().Session();
+        await OnShown(() => new ForksWindow(editor), w =>
+        {
+            Assert.True(w.FindControl<Button>("OpenButton")!.IsDefault);
+            Assert.False(w.FindControl<Button>("MatchButton")!.IsDefault);
+        });
+        await OnShown(() => new ForksWindow(editor, initialTab: ForksTab.Servers), w =>
+        {
+            Assert.True(w.FindControl<Button>("MatchButton")!.IsDefault);
+            Assert.False(w.FindControl<Button>("OpenButton")!.IsDefault);
+        });
     }
 
     [Fact]
@@ -275,7 +286,7 @@ public class KeyboardAndContrastTests
             var owner = new Window();
             owner.Show();
             var window = new ForksWindow(editor) { Width = 800, Height = 440 };
-            var shown = window.ShowDialog<ForkChoice?>(owner);
+            var shown = window.ShowDialog<ForksResult?>(owner);
             var grid = window.FindControl<DataGrid>("ForkGrid")!;
             DemoRoomTests.WaitFor(() => grid.ItemsSource != null);
             grid.SelectedItem = grid.ItemsSource!.Cast<ForkRow>().First(r => r.Fork.Id == "upstream");
@@ -287,8 +298,9 @@ public class KeyboardAndContrastTests
             owner.Close();
             return await shown;
         }, ct);
-        Assert.Equal("upstream", choice?.Fork.Id);
-        Assert.False(choice!.Update);
+        Assert.Equal("upstream", choice?.Fork?.Fork.Id);
+        Assert.False(choice!.Fork!.Update);
+        Assert.Null(choice.Server);
     }
 
     private static Direction Facing(MainWindow window) =>
