@@ -272,6 +272,13 @@ public sealed partial class EditorSession : IAsyncDisposable
 
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(15) };
 
+    /// <summary>What reaches the server hub, a server's info page and GitHub; replaced in tests so none is needed.</summary>
+    public HttpClient ServerHttp { get; init; } = Http;
+
+    /// <summary>What matching a server that runs this build would do: the one set of rules <see cref="SyncToServerAsync"/> and the Forks window share.</summary>
+    public async Task<Servers.ServerMatchCheck> CheckServerAsync(Servers.ServerBuild build, CancellationToken ct = default) =>
+        Servers.ServerMatch.Check(build, SourceOf, await Store.CommitsAsync(ct));
+
     /// <summary>
     /// Loads the fork a server runs, at the commit it was built from, so the choices match that
     /// server rather than the fork's newest code. Update goes back to the newest.
@@ -280,21 +287,20 @@ public sealed partial class EditorSession : IAsyncDisposable
     public async Task<(ForkInfo Fork, string Commit, string? Previous)> SyncToServerAsync(string address, IProgress<string>? progress = null, CancellationToken ct = default)
     {
         progress?.Report("Asking the server what it runs");
-        var build = await new Servers.GameServers(Http).BuildAsync(address, ct);
-        var fork = KnownForks.FindByServerForkId(build.ForkId ?? "")
-            ?? throw new InvalidOperationException($"This server runs {build.ForkId ?? "a fork it does not name"}, which Paperdoll does not know.");
-        if (!new ForkStatus(fork, null).Editable)
-            throw new InvalidOperationException($"This server runs {fork.Name}, which Paperdoll cannot edit yet.");
-        if (SourceOf(fork.Id).Kind == ForkSourceKind.Folder)
-            throw new InvalidOperationException($"This server runs {fork.Name}, which is read from a game folder as it is on disk, so it cannot be moved to the server's version. To match the server, switch {fork.Name} back to Download in Fork > Forks....");
-        if (!build.IsCommit)
-            throw new InvalidOperationException($"This server gives its version as {build.Version ?? "nothing"}, not a git commit, so it cannot be matched.");
+        var build = await new Servers.GameServers(ServerHttp).BuildAsync(address, ct);
+        var check = await CheckServerAsync(build, ct);
+        if (!check.CanMatch)
+            throw new InvalidOperationException(check.Reason);
+        var fork = check.Fork!;
 
         progress?.Report($"Getting {fork.Name} at the server's version");
         await TakeStoreTurnAsync(ct);
         try
         {
             var previous = await Store.CommitOfAsync(fork.Id, ct);
+            // A copy already at the server's commit is used as it is: syncing would ask the network for what is held.
+            if (previous != null && check.Copy == Servers.LocalCopy.SameBuild)
+                return (fork, previous, previous);
             try
             {
                 return (fork, await Store.SyncToCommitAsync(fork, build.Version!, ct), previous);

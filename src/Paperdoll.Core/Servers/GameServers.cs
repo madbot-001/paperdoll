@@ -4,7 +4,8 @@ using System.Text.RegularExpressions;
 namespace Paperdoll.Core.Servers;
 
 /// <summary>A server from the hub's list.</summary>
-public sealed record ServerListing(string Address, string Name, int Players, int? MaxPlayers);
+/// <param name="Adult">Whether the server's tags, or the tags the hub infers from its name, say it is 18+.</param>
+public sealed record ServerListing(string Address, string Name, int Players, int? MaxPlayers, bool Adult = false);
 
 /// <summary>What a server says it runs, from its <c>/info</c> page.</summary>
 /// <param name="ForkId">The <c>build.fork_id</c>, such as <c>delta-v</c>.</param>
@@ -47,11 +48,22 @@ public sealed partial class GameServers(HttpClient http)
                     s.GetProperty("address").GetString() ?? "",
                     data.TryGetProperty("name", out var name) ? name.GetString() ?? "" : "",
                     data.TryGetProperty("players", out var players) && players.TryGetInt32(out var p) ? p : 0,
-                    data.TryGetProperty("soft_max_players", out var max) && max.TryGetInt32(out var m) ? m : null);
+                    data.TryGetProperty("soft_max_players", out var max) && max.TryGetInt32(out var m) ? m : null,
+                    IsAdult(data, "tags") || IsAdult(s, "inferredTags"));
             })
             .Where(s => s.Address.Length > 0)
             .OrderByDescending(s => s.Players)
             .ToList();
+
+    // The hub tags a server 18+ (or 18+:yes) when it says so, and 18+:false when it says it is not;
+    // its own "inferredTags" add 18+ for names such as "[18+]".
+    private static bool IsAdult(JsonElement owner, string property) =>
+        owner.TryGetProperty(property, out var tags) && tags.ValueKind == JsonValueKind.Array
+        && tags.EnumerateArray().Any(t => t.ValueKind == JsonValueKind.String && IsAdultTag(t.GetString()));
+
+    private static bool IsAdultTag(string? tag) =>
+        tag?.Trim() is { } text
+        && (text.Equals("18+", StringComparison.OrdinalIgnoreCase) || text.Equals("18+:yes", StringComparison.OrdinalIgnoreCase) || text.Equals("18+:true", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>What the server at this address runs.</summary>
     public async Task<ServerBuild> BuildAsync(string address, CancellationToken ct = default)
