@@ -11,7 +11,7 @@ using static Paperdoll.App.Tests.TabTests;
 namespace Paperdoll.App.Tests;
 
 /// <summary>Trying clothing on in the Wardrobe tab, on made-up fork "w".</summary>
-public class WardrobeTabTests
+public partial class WardrobeTabTests
 {
     private static T Find<T>(MainWindow window, string name) where T : Control => window.FindControl<T>(name)!;
 
