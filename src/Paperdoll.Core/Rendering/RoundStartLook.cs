@@ -137,6 +137,35 @@ public static class RoundStartLook
                     layer.Shader = shader;
             }
         }
+        BarSign(entity, layers, prototypes);
+    }
+
+    // Content.Client/BarSign/BarSignVisualizerSystem.cs: a powered bar sign shows the icon of its
+    // BarSign.current prototype (Content.Shared/BarSign/BarSignPrototype.cs, kind barSign) on layer
+    // 0, unshaded, in place of the prototype's blank "empty" state. A sign with no current one is
+    // given one at random when the map starts (Content.Shared/BarSign/BarSignSystem.cs, OnMapInit),
+    // and a sign the fork lacks shows nothing new: both stay as the prototype draws them.
+    private static void BarSign(YamlMappingNode entity, IEnumerable<LayerSpec> layers, PrototypeIndex prototypes)
+    {
+        if (PrototypeYaml.Scalar(PrototypeYaml.Component(entity, "BarSign"), "current") is not { Length: > 0 } current
+            || prototypes.Resolve("barSign", current) is not { } sign
+            || layers.FirstOrDefault() is not { } first)
+            return;
+        // The icon is a SpriteSpecifier: {sprite, state} for an RSI state, or a texture path.
+        if (PrototypeYaml.Mapping(sign, "icon") is { } icon && PrototypeYaml.Scalar(icon, "state") is { Length: > 0 } state)
+        {
+            if (PrototypeYaml.Scalar(icon, "sprite") is { Length: > 0 } rsi)
+                first.Rsi = Characters.CharacterCatalog.TexturePath(rsi);
+            first.State = state;
+        }
+        else if (PrototypeYaml.Scalar(sign, "icon") is { Length: > 0 } texture)
+        {
+            first.State = null;
+            first.Texture = Characters.CharacterCatalog.TexturePath(texture);
+        }
+        else
+            return;
+        first.Shader = "unshaded";
     }
 
     // SetLayerState shows the layer in the state, when there is one.

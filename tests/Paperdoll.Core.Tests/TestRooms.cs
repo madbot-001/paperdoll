@@ -575,6 +575,41 @@ public static class TestRooms
           parent: TestDoor
           components:
           - type: Occluder
+        - type: barSign
+          id: TestCarp
+          icon:
+            sprite: Structures/sign.rsi
+            state: carp
+        - type: barSign
+          id: TestPlainSign
+          icon: Structures/sticker.png
+        - type: entity
+          id: TestBarSign
+          components:
+          - type: Sprite
+            sprite: Structures/crate.rsi
+            state: empty
+          - type: BarSign
+            current: TestCarp
+        - type: entity
+          id: TestBarSignPlain
+          parent: TestBarSign
+          components:
+          - type: BarSign
+            current: TestPlainSign
+        - type: entity
+          id: TestBarSignLost
+          parent: TestBarSign
+          components:
+          - type: BarSign
+            current: NotASign
+        - type: entity
+          id: TestBarSignRandom
+          components:
+          - type: Sprite
+            sprite: Structures/crate.rsi
+            state: empty
+          - type: BarSign
         - type: entity
           id: TestPanelOnly
           components:

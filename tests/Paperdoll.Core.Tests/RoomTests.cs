@@ -372,6 +372,12 @@ public class RoomFileTests
         Assert.Empty(refused.Where(f => scene.CanStand(f.Value.Item1, f.Value.Item2)).Select(f => f.Key).ToList());
         Assert.Null(scene.LightProblem);
         Assert.NotNull(scene.Light);
+        // A bar sign of the fork's own shows its sign, not the blank state.
+        var signs = prototypes.OfKind("entity").Where(p => !p.Abstract && prototypes.Resolve("entity", p.Id) is { } e
+            && e.Children.TryGetValue(new YamlDotNet.RepresentationModel.YamlScalarNode("components"), out var c) && c.ToString().Contains("BarSign", StringComparison.Ordinal)).Select(p => p.Id).ToList();
+        var signPlan = RoomPlan.Make(Room.TryParse($"id: s\nstand: \"0,0\"\nlegend: {{ f: FloorWood }}\ntiles: [ \"f\" ]\nentities:\n- {{ proto: {signs.First(s => s.StartsWith("BarSign", StringComparison.Ordinal) && s != "BarSign")}, pos: \"0.5,0.5\" }}\n", out _)!, prototypes);
+        Assert.Equal("unshaded", signPlan.Entities.Single().Layers[0].Shader);
+        Assert.NotEqual("empty", signPlan.Entities.Single().Layers[0].State);
         using var flat = scene.Paint(SKColors.Black);
         using var lit = scene.Paint(SKColors.Black, lit: true);
         Assert.True(lit.Below.Width >= 15 * 32 && lit.Below.Height >= 11 * 32);
@@ -1102,6 +1108,23 @@ public class RoomDrawingTests
         Assert.Equal("generic -", Look("TestLockerNoDoor"));
         // Without the component that drives it, a layer stays as written.
         Assert.Equal("panel", Look("TestPanelOnly"));
+    }
+
+    [Fact]
+    public void A_bar_sign_shows_its_current_sign_unshaded_and_one_the_fork_lacks_or_not_chosen_stays_blank()
+    {
+        var plan = RoomPlan.Make(Floor(4, 1, """
+            - { proto: TestBarSign, pos: "0.5,0.5" }
+            - { proto: TestBarSignPlain, pos: "1.5,0.5" }
+            - { proto: TestBarSignLost, pos: "2.5,0.5" }
+            - { proto: TestBarSignRandom, pos: "3.5,0.5" }
+            """), Prototypes);
+        LayerSpec Layer(int index) => plan.Entities.Single(e => e.Index == index).Layers[0];
+
+        Assert.Equal(("Structures/sign.rsi", "carp", null, "unshaded"), (Layer(0).Rsi, Layer(0).State, Layer(0).Texture, Layer(0).Shader));
+        Assert.Equal((null, "Structures/sticker.png", "unshaded"), (Layer(1).State, Layer(1).Texture, Layer(1).Shader));
+        Assert.All(new[] { Layer(2), Layer(3) }, l => Assert.Equal(("Structures/crate.rsi", "empty", null), (l.Rsi, l.State, l.Shader)));
+        Assert.Contains("Structures/sign.rsi/carp.png", plan.RsiFiles);
     }
 
     [Fact]
