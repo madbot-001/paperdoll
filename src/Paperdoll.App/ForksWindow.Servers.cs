@@ -202,8 +202,14 @@ public partial class ForksWindow
         UpdateMatch();
     }
 
+    /// <summary>What the strip says before a server is picked.</summary>
+    public const string StripHint = "Pick a server, or type an address and press Check, to see what it runs and how that compares with your copy.";
+
     private void ShowStrip(string runs, string copy, string distance)
     {
+        if (runs.Length == 0)
+            runs = StripHint;
+        RunsText.Classes.Set("muted", runs == StripHint);
         RunsText.Text = runs;
         CopyText.Text = copy;
         DistanceText.Text = distance;
@@ -280,7 +286,7 @@ public partial class ForksWindow
         if (check.Fork is not { } fork || check.Problem is ServerMatchProblem.UnknownFork or ServerMatchProblem.NotEditable or ServerMatchProblem.NotACommit)
             return (check.Reason ?? "", "");
         var server = ForkVersions.Short(build.Version!);
-        var runs = $"Runs {fork.Name} ({server}), which Paperdoll can edit.";
+        var runs = $"Runs {fork.Name}, build {server}. Paperdoll can edit it.";
         if (check.Problem != ServerMatchProblem.None)
             return (runs, check.Reason!);
         var local = check.LocalVersion == null ? "" : ForkVersions.Short(check.LocalVersion);

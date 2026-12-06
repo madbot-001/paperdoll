@@ -73,7 +73,7 @@ public sealed class ServersTabTests : IDisposable
     }
 
     private static void WaitForAnswer(ForksWindow window) =>
-        DemoRoomTests.WaitFor(() => Runs(window) is { Length: > 0 } text && !text.StartsWith("Checking", StringComparison.Ordinal));
+        DemoRoomTests.WaitFor(() => Runs(window) is { Length: > 0 } text && text != ForksWindow.StripHint && !text.StartsWith("Checking", StringComparison.Ordinal));
 
     private static void Click(ForksWindow window, string button) =>
         Find<Button>(window, button).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -119,6 +119,10 @@ public sealed class ServersTabTests : IDisposable
         var names = await OnWindow(session, window =>
         {
             WaitForServers(window);
+            // Nothing picked: the strip says what to do, and nothing can be matched.
+            Assert.Equal(ForksWindow.StripHint, Runs(window));
+            Assert.False(CanMatch(window));
+            Assert.False(Find<Button>(window, "CheckButton").IsEnabled);
             return Task.FromResult(Servers(window).Select(s => s.Name).ToList());
         });
 
@@ -188,7 +192,7 @@ public sealed class ServersTabTests : IDisposable
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(["Bar Same Build", "Bar Other Build"], Servers(window).Select(s => s.Name));
             Assert.Null(Find<DataGrid>(window, "ServerGrid").SelectedItem);
-            Assert.Equal("", Runs(window));
+            Assert.Equal(ForksWindow.StripHint, Runs(window));
             Assert.False(CanMatch(window));
             return Task.FromResult(true);
         });
@@ -196,10 +200,10 @@ public sealed class ServersTabTests : IDisposable
 
     [Theory]
     // Name, what it runs, what it says of the copy, whether Match is on.
-    [InlineData("Bar Same Build", "Runs Delta-V (aaaaaaaa), which Paperdoll can edit.", "Matches your downloaded Delta-V (aaaaaaaa).", true)]
-    [InlineData("Bar Other Build", "Runs Delta-V (bbbbbbbb), which Paperdoll can edit.", "Server runs bbbbbbbb; your copy is aaaaaaaa. Match will move your copy to the server's build.", true)]
-    [InlineData("Ward Not Downloaded", "Runs Trauma (cccccccc), which Paperdoll can edit.", "Trauma is not downloaded yet. Match will download build cccccccc.", true)]
-    [InlineData("Wizards Folder", "Runs Wizard's Den (upstream) (dddddddd), which Paperdoll can edit.", "Wizard's Den (upstream) is read from a game folder as it is on disk, so it cannot be moved to the server's version. To match this server, switch Wizard's Den (upstream) back to Download on the Forks tab.", false)]
+    [InlineData("Bar Same Build", "Runs Delta-V, build aaaaaaaa. Paperdoll can edit it.", "Matches your downloaded Delta-V (aaaaaaaa).", true)]
+    [InlineData("Bar Other Build", "Runs Delta-V, build bbbbbbbb. Paperdoll can edit it.", "Server runs bbbbbbbb; your copy is aaaaaaaa. Match will move your copy to the server's build.", true)]
+    [InlineData("Ward Not Downloaded", "Runs Trauma, build cccccccc. Paperdoll can edit it.", "Trauma is not downloaded yet. Match will download build cccccccc.", true)]
+    [InlineData("Wizards Folder", "Runs Wizard's Den (upstream), build dddddddd. Paperdoll can edit it.", "Wizard's Den (upstream) is read from a game folder as it is on disk, so it cannot be moved to the server's version. To match this server, switch Wizard's Den (upstream) back to Download on the Forks tab.", false)]
     [InlineData("Mystery Fork", "This server runs hardlight, which Paperdoll does not know.", "", false)]
     [InlineData("Marines", "This server runs RMC-14, which Paperdoll cannot edit yet.", "", false)]
     [InlineData("Odd Version", "This server gives its version as 2.0.1, not a git commit, so it cannot be matched.", "", false)]
@@ -369,9 +373,9 @@ public sealed class ServersTabTests : IDisposable
         var same = ServerMatch.Check(build, _ => launcher, Versions(FakeServers.A));
         var other = ServerMatch.Check(build, _ => launcher, Versions(FakeServers.B));
 
-        Assert.Equal(("Runs Delta-V (aaaaaaaa), which Paperdoll can edit.", "Matches your Delta-V copied from the SS14 launcher (aaaaaaaa (launcher))."), ForksWindow.Describe(build, same, launcher));
+        Assert.Equal(("Runs Delta-V, build aaaaaaaa. Paperdoll can edit it.", "Matches your Delta-V copied from the SS14 launcher (aaaaaaaa (launcher))."), ForksWindow.Describe(build, same, launcher));
         var (runs, copy) = ForksWindow.Describe(build, other, launcher);
-        Assert.Equal("Runs Delta-V (aaaaaaaa), which Paperdoll can edit.", runs);
+        Assert.Equal("Runs Delta-V, build aaaaaaaa. Paperdoll can edit it.", runs);
         Assert.Equal(other.Reason, copy);
         Assert.Contains("Delta-V is a copy of the SS14 launcher's bbbbbbbb (launcher), not of the server's version aaaaaaaa.", copy);
     }
