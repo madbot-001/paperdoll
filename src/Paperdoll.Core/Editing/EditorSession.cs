@@ -587,10 +587,12 @@ public sealed partial class EditorSession : IAsyncDisposable
     public IReadOnlyList<string> WardrobeSlots()
     {
         var content = RequireContent();
-        var species = content.Characters.Species[Look!.Species];
         var job = JobOutfit();
-        return ClothingResolver.SlotStates.Keys
-            .Where(slot => (job.ContainsKey(slot) || content.Wardrobe.Items(slot).Count > 0) && Renderer!.HasSlot(species, slot))
+        return DrawnSlots()
+            .Where(slot => job.ContainsKey(slot) || content.Wardrobe.Items(slot).Count > 0)
+            // Pockets draw nothing on a body (no item put there did, in Delta-V or upstream): not
+            // offered unless the job's item in one does.
+            .Where(slot => !IsPocket(slot) || (job.TryGetValue(slot, out var pocketed) && Draws(pocketed, slot)))
             .ToList();
     }
 
