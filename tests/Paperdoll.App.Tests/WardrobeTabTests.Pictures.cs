@@ -560,3 +560,71 @@ public class WardrobeSetsTests
         }, job: "Usher");
     });
 }
+
+/// <summary>The Wardrobe's lists on real Delta-V data; skipped unless PAPERDOLL_STORE names a download.</summary>
+public class WardrobeRealForkTests
+{
+    [Fact]
+    public async Task On_Delta_V_the_ID_slot_lists_its_props_the_head_hides_them_and_All_slots_finds_the_winter_coats()
+    {
+        var store = Environment.GetEnvironmentVariable("PAPERDOLL_STORE");
+        Assert.SkipWhen(store == null, "Set PAPERDOLL_STORE to a download of Delta-V to check the Wardrobe on it.");
+        var ct = TestContext.Current.CancellationToken;
+        await using var editor = await EditorSession.OpenAsync(store, ct);
+        await editor.LoadForkAsync(Core.Forks.KnownForks.Find("deltav")!, update: false, ct: ct);
+        editor.Open(await File.ReadAllTextAsync(ScreenshotTests.DefaultCharacterPath, ct));
+        editor.PreviewJob = "Bartender";
+
+        await HeadlessApp.Session.Dispatch(() =>
+        {
+            var window = new MainWindow(editor) { Width = 1100, Height = 720 };
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            try
+            {
+                var count = Find<TextBlock>(window, "WardrobeCount");
+                // The ID slot holds almost no clothing: its props are listed with a word about it.
+                OpenRow(window, "ID");
+                Assert.False(Find<CheckBox>(window, "WardrobePropsBox").IsChecked);
+                Assert.Contains("props shown as few clothes fit here", count.Text);
+                Assert.True(Tiles(window).Keys.Count > 20);
+
+                // The head has plenty of clothing: its props wait for the box.
+                OpenRow(window, "Head");
+                Assert.Matches(@"props hidden", count.Text);
+                Assert.True(Find<ComboBox>(window, "WardrobeCategory").IsVisible);
+
+                OpenRow(window, "All slots");
+                Find<TextBox>(window, "WardrobeFilter").Text = "winter";
+                Layout();
+                Assert.Contains(Tiles(window).Keys, k => k.StartsWith("outerClothing\t", StringComparison.Ordinal));
+            }
+            finally
+            {
+                window.Close();
+            }
+            return true;
+        }, ct);
+    }
+
+    private static T Find<T>(MainWindow window, string name) where T : Control => window.FindControl<T>(name)!;
+
+    private static void OpenRow(MainWindow window, string name)
+    {
+        window.ShowWardrobe(true);
+        var explorer = Find<TreeView>(window, "Explorer");
+        explorer.SelectedItem = explorer.Items.OfType<TreeViewItem>().First(i => string.Join(" ", ((Panel)i.Header!).Children.OfType<TextBlock>().Select(t => t.Text)).StartsWith(name + " ", StringComparison.Ordinal));
+        Layout();
+    }
+
+    private static void Layout()
+    {
+        for (var i = 0; i < 3; i++)
+        {
+            Dispatcher.UIThread.RunJobs();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        }
+    }
+
+    private static TileGrid Tiles(MainWindow window) => Find<TileGrid>(window, "WardrobeTiles");
+}
