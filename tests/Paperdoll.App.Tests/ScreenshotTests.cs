@@ -3,6 +3,7 @@ using Avalonia.Headless;
 using Avalonia.Threading;
 using Paperdoll.Core.Editing;
 using Paperdoll.Core.Forks;
+using Paperdoll.Core.Profiles;
 
 namespace Paperdoll.App.Tests;
 
@@ -23,11 +24,24 @@ public static class HeadlessApp
 
 public class ScreenshotTests
 {
+    /// <summary>Made-up Vulpkanin bartender used consistently across GitHub and README screenshots.</summary>
+    public static string DefaultCharacterPath => Path.Combine(AppContext.BaseDirectory, "Fixtures", "cynthia-leichter.yml");
+
+    [Fact]
+    public void Default_screenshot_character_is_valid()
+    {
+        Assert.True(File.Exists(DefaultCharacterPath));
+        var file = CharacterFile.Parse(File.ReadAllText(DefaultCharacterPath));
+        Assert.Equal("Cynthia Leichter", file.Name);
+        Assert.Equal("Vulpkanin", file.Species);
+        Assert.Equal("Bartender", file.HighPriorityJob);
+    }
+
     /// <summary>
-    /// Loads Delta-V (or the fork PAPERDOLL_SCREENSHOT_FORK names), opens the main window on it
-    /// (optionally on a character file) and saves a picture. Set PAPERDOLL_SCREENSHOT_OUT to a
-    /// folder, PAPERDOLL_STORE to reuse a download, and PAPERDOLL_SCREENSHOT_FILE to show a
-    /// character file. Needs the network the first time.
+    /// Loads Delta-V (or the fork PAPERDOLL_SCREENSHOT_FORK names), opens the main window on the
+    /// default made-up screenshot character (or PAPERDOLL_SCREENSHOT_FILE) and saves a picture.
+    /// Set PAPERDOLL_SCREENSHOT_OUT to a folder and PAPERDOLL_STORE to reuse a download. Needs
+    /// the network the first time.
     /// </summary>
     [Fact]
     public async Task Main_window_screenshot()
@@ -40,8 +54,8 @@ public class ScreenshotTests
         var fork = KnownForks.Find(Environment.GetEnvironmentVariable("PAPERDOLL_SCREENSHOT_FORK") ?? "deltav")
             ?? throw new InvalidOperationException("PAPERDOLL_SCREENSHOT_FORK names no known fork.");
         await editor.LoadForkAsync(fork, update: false, ct: ct);
-        if (Environment.GetEnvironmentVariable("PAPERDOLL_SCREENSHOT_FILE") is { } path)
-            editor.Open(await File.ReadAllTextAsync(path, ct));
+        var characterPath = Environment.GetEnvironmentVariable("PAPERDOLL_SCREENSHOT_FILE") ?? DefaultCharacterPath;
+        editor.Open(await File.ReadAllTextAsync(characterPath, ct));
         if (Environment.GetEnvironmentVariable("PAPERDOLL_SCREENSHOT_SPECIES") is { } species)
             editor.ChangeSpecies(species);
         // PAPERDOLL_SCREENSHOT_JOB dresses the preview for a job.

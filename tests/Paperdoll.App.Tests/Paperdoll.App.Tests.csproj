@@ -25,4 +25,8 @@
     <Compile Include="..\Paperdoll.Core.Tests\TestGameFolders.cs" Link="Shared\TestGameFolders.cs" />
     <Compile Include="..\Paperdoll.Core.Tests\TestLauncher.cs" Link="Shared\TestLauncher.cs" />
   </ItemGroup>
+  <!-- The made-up character used by default in GitHub / README screenshots. -->
+  <ItemGroup>
+    <Content Include="Fixtures\cynthia-leichter.yml" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

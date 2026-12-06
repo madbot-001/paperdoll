@@ -14,7 +14,7 @@ public class GroupPictureScreenshotTests
     // Made-up characters: species, name and the job set to High.
     private static readonly (string Species, string Name, string Job)[] Wanted =
     [
-        ("Dwarf", "Bram Ironfoot", "Bartender"),
+        ("Dwarf", "Bram Ironfoot", "CargoTechnician"),
         ("Felinid", "Cinder Vance", "Chef"),
         ("Reptilian", "Sssal Vex", "SecurityOfficer"),
         ("Moth", "Mothra Loom", "Botanist"),
@@ -57,11 +57,9 @@ public class GroupPictureScreenshotTests
             await File.WriteAllTextAsync(path, editor.Export(), ct);
             files.Add(path);
         }
-        // The open character: a human dressed as a passenger.
-        editor.NewCharacter("Human");
-        editor.Randomize(RandomParts.Markings | RandomParts.Skin | RandomParts.Eyes, new Random(1), 0.4f);
-        editor.Edit(f => f.Name = "Ada Open");
-        editor.PreviewJob = "Passenger";
+        // The open character: the made-up Vulpkanin bartender used in all GitHub screenshots.
+        editor.Open(await File.ReadAllTextAsync(ScreenshotTests.DefaultCharacterPath, ct));
+        editor.PreviewJob = null;
 
         await HeadlessApp.Session.Dispatch(async () =>
         {

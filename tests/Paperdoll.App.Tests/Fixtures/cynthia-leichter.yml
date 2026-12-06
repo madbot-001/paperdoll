@@ -1,0 +1,43 @@
+version: 2
+profile:
+  appearance:
+    eyeColor: '#000000FF'
+    skinColor: '#E6CAB8FF'
+    markings:
+      Torso:
+        Tail:
+        - markingColor:
+          - '#E6CAB8FF'
+          - '#E6CAB8FF'
+          markingId: VulpTailVulp
+      Head:
+        Snout:
+        - markingColor:
+          - '#E6CAB8FF'
+          markingId: VulpSnout
+        HeadTop:
+        - markingColor:
+          - '#E6CAB8FF'
+          - '#E6CAB8FF'
+          markingId: VulpEar
+      ArmLeft: {}
+      ArmRight: {}
+      HandRight: {}
+      HandLeft: {}
+      LegLeft: {}
+      LegRight: {}
+      FootLeft: {}
+      FootRight: {}
+      Eyes: {}
+  name: Cynthia Leichter
+  age: 30
+  gender: Epicene
+  species: Vulpkanin
+  sex: Male
+  voice: MaleVulpkanin
+  spawnPriority: None
+  preferenceUnavailable: SpawnAsOverflow
+  _jobPriorities:
+    Bartender: High
+forkId: wizards
+...
