@@ -54,6 +54,10 @@ public partial class MainWindow
         _tilePictures.Clear();
         DisposeAll(_speciesPictures.Values);
         _speciesPictures.Clear();
+        _iconTimer?.Stop();
+        _iconCancel?.Cancel();
+        DisposeAll(_wardrobePictures.Values);
+        _wardrobePictures.Clear();
         DisposeAll(_inspectorBitmaps);
         _inspectorBitmaps.Clear();
         DisposeAll(_markingRows.Select(r => r.PictureSource is { IsValueCreated: true } lazy ? lazy.Value : null));

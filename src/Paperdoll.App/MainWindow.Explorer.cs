@@ -129,6 +129,8 @@ public partial class MainWindow
 
         if (_tab == EditorTab.Wardrobe)
         {
+            // First, the row that searches every slot at once.
+            Explorer.Items.Add(Item(new Node(NodeKind.WardrobeSlot, Group: AllSlots), WardrobeSideRow(AllSlots), false, items));
             foreach (var slot in WardrobeSlots())
                 Explorer.Items.Add(Item(new Node(NodeKind.WardrobeSlot, Group: slot), WardrobeSideRow(slot), false, items));
         }

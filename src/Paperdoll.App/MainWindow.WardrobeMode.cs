@@ -153,6 +153,22 @@ public partial class MainWindow
         warning = true;
         if (_selected.Group is not { } slot)
             return null;
+        // Where every slot is listed, the latest word on any of them.
+        if (slot == AllSlots)
+        {
+            var latest = _wardrobeNotes.Where(n => n.Value.Round == session.DressUpCleared).Select(n => n.Value.Text).LastOrDefault();
+            if (latest != null)
+            {
+                warning = !latest.StartsWith("Downloading", StringComparison.Ordinal);
+                return latest;
+            }
+            if (!session.ShowClothes)
+            {
+                warning = false;
+                return "Clothes are hidden in the preview; tick Clothes to see them.";
+            }
+            return null;
+        }
         if (_wardrobeNotes.TryGetValue(slot, out var note) && note.Round == session.DressUpCleared)
         {
             warning = !note.Text.StartsWith("Downloading", StringComparison.Ordinal);
@@ -210,7 +226,7 @@ public partial class MainWindow
             _wardrobeNotes.Remove(slot);
         else
             _wardrobeNotes[slot] = (text, round);
-        if (_selected.Group == slot)
+        if (_selected.Group == slot || _selected.Group == AllSlots)
             ShowWardrobeStrip();
     }
 

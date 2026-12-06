@@ -322,22 +322,33 @@
                     </Grid>
                   </Border>
                   <Border Classes="filterbar" DockPanel.Dock="Top">
-                    <Grid ColumnSpacing="8">
-                      <Grid.ColumnDefinitions>
-                          <ColumnDefinition Width="*" MinWidth="110" MaxWidth="200" />
-                          <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                      <TextBox Name="WardrobeFilter" PlaceholderText="Search items" MinHeight="20" />
-                      <TextBlock Grid.Column="1" Name="WardrobeCount" Classes="hint" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                    </Grid>
+                    <DockPanel>
+                      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="3" VerticalAlignment="Top">
+                        <Button Classes="small tool on" Name="WardrobeGridButton" Content="Grid" Click="OnWardrobeView" Tag="Grid" ToolTip.Tip="Show the items as pictures" />
+                        <Button Classes="small tool" Name="WardrobeListButton" Content="List" Click="OnWardrobeView" Tag="List" ToolTip.Tip="Show the items as a table, with their details" />
+                      </StackPanel>
+                      <WrapPanel Orientation="Horizontal" ItemSpacing="8" LineSpacing="3">
+                        <TextBox Name="WardrobeFilter" PlaceholderText="Search items" MinHeight="20" Width="170" VerticalAlignment="Center" />
+                        <ComboBox Name="WardrobeCategory" MinHeight="20" Width="130" FontSize="11" VerticalAlignment="Center" IsVisible="False"
+                                  ToolTip.Tip="Show only one kind of item" />
+                        <CheckBox Name="WardrobePropsBox" Content="Show props &amp; novelty" FontSize="11" MinHeight="18" VerticalAlignment="Center"
+                                  ToolTip.Tip="Also list items that are not clothing: toys, plushies, plants and other things that can be worn" />
+                        <TextBlock Name="WardrobeCount" Classes="hint" VerticalAlignment="Center" />
+                      </WrapPanel>
+                    </DockPanel>
                   </Border>
-                  <DataGrid Name="WardrobeGrid" IsReadOnly="True" SelectionMode="Single" x:DataType="app:WardrobeRow" SelectionChanged="OnWardrobePicked">
-                    <DataGrid.Columns>
-                      <DataGridTextColumn Header="Worn" Binding="{Binding Worn}" Width="50" />
-                      <DataGridTextColumn Header="Item" Binding="{Binding Name}" Width="260" />
-                      <DataGridTextColumn Header="Id" Binding="{Binding Id}" Width="*" FontFamily="{StaticResource MonoFont}" />
-                    </DataGrid.Columns>
-                  </DataGrid>
+                  <Panel>
+                    <ctl:TileGrid Name="WardrobeTiles" />
+                    <DataGrid Name="WardrobeGrid" IsReadOnly="True" SelectionMode="Single" x:DataType="app:WardrobeRow" SelectionChanged="OnWardrobePicked">
+                      <DataGrid.Columns>
+                        <DataGridTextColumn Header="Worn" Binding="{Binding Worn}" Width="50" />
+                        <DataGridTextColumn Header="Item" Binding="{Binding Name}" Width="240" />
+                        <DataGridTextColumn Header="Slot" Binding="{Binding SlotText}" Width="90" IsVisible="False" />
+                        <DataGridTextColumn Header="Category" Binding="{Binding Category}" Width="100" />
+                        <DataGridTextColumn Header="Id" Binding="{Binding Id}" Width="*" FontFamily="{StaticResource MonoFont}" />
+                      </DataGrid.Columns>
+                    </DataGrid>
+                  </Panel>
                 </DockPanel>
                 <DockPanel Name="OutfitPanel">
                   <Border Classes="filterbar" DockPanel.Dock="Top">

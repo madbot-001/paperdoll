@@ -25,6 +25,8 @@ public class WardrobeTabTests
     private static Task OnWindow(Core.Forks.ForkInfo fork, Func<MainWindow, Core.Editing.EditorSession, Task> test) =>
         TabTests.OnWindow(fork, (window, editor) =>
         {
+            // These tests drive the table, which the pictures replace by default.
+            Find<Button>(window, "WardrobeListButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             if (Find<Button>(window, "WardrobeButton").IsEnabled)
                 PressWardrobe(window);
             return test(window, editor);
@@ -135,8 +137,9 @@ public class WardrobeTabTests
     {
         window.ShowTab(Wardrobe);
 
+        // All slots first, then a row per slot.
         Assert.Equal(
-            ["Head cap", "Neck nothing", "Jumpsuit clerk uniform", "Back nothing"],
+            ["All slots search every slot", "Head cap", "Neck nothing", "Jumpsuit clerk uniform", "Back nothing"],
             SideRows(window));
         Assert.Equal("Wardrobe: Head", Find<TextBlock>(window, "InspectorTitle").Text);
         Assert.Equal("Dress-up preview (not saved to character)", Find<TextBlock>(window, "WardrobeStripText").Text);
@@ -562,7 +565,7 @@ public class WardrobeTabTests
         Pick(window, "Nothing");
 
         Assert.False(editor.Outfit()!.ContainsKey("head"));
-        Assert.Equal("Head nothing", SideRows(window)[0]);
+        Assert.Equal("Head nothing", SideRows(window)[1]);
 
         Pick(window, "From the job (cap)");
         Assert.Equal("ClothingHeadCap", editor.Outfit()!["head"]);

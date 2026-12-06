@@ -27,6 +27,8 @@ public partial class MainWindow
         TraitGrid.SelectionChanged += (_, _) => UpdateRowActions();
         UpdateRowActions();
         SetUpMarkingTiles();
+        SetUpWardrobeTiles();
+        SetUpWardrobePresets();
         SetUpSpeciesTiles();
 
         // These hints are cut with an ellipsis when the bar is narrow; their tip says all of it.
@@ -208,6 +210,7 @@ public partial class MainWindow
             wardrobe.Content = _session!.HasDressUp ? "Wardrobe *" : "Wardrobe";
         ShowWardrobeCount();
         UpdateWardrobeBox();
+        ShowPresetsButton();
         // The species table shows the fork's species, which no edit changes.
         foreach (var tab in Enum.GetValues<EditorTab>().Where(t => t != EditorTab.Appearance))
             _staleTabs.Add(tab);
