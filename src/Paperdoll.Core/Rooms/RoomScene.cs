@@ -16,10 +16,26 @@ public sealed record RoomTile(int X, int Y, FloorTile Tile, TilePicture Picture)
 
 /// <summary>
 /// A room's pictures at 32 pixels a tile: what is drawn under the character and what is drawn over
-/// it, and where the top-left corner of the character's square falls in them, in pixels.
+/// it, and where the top-left corner of the character's square falls in them, in pixels. Whoever
+/// holds it disposes it; one that is handed on to outlive its holder goes as a <see cref="Copy"/>.
 /// </summary>
-public sealed record RoomPicture(SKImage Below, SKImage Above, int StandLeft, int StandTop)
+public sealed record RoomPicture(SKImage Below, SKImage Above, int StandLeft, int StandTop) : IDisposable
 {
+    /// <summary>The same pictures, of their own, for a holder that may outlive this one's.</summary>
+    public RoomPicture Copy() => this with { Below = CopyOf(Below), Above = CopyOf(Above) };
+
+    private static SKImage CopyOf(SKImage image)
+    {
+        using var pixels = SKBitmap.FromImage(image);
+        return SKImage.FromBitmap(pixels);
+    }
+
+    public void Dispose()
+    {
+        Below.Dispose();
+        Above.Dispose();
+    }
+
     /// <summary>The light the pictures are lit by; null when they are drawn flat lit.</summary>
     public LightField? Light { get; init; }
 
@@ -76,11 +92,42 @@ public sealed record GroupRoomPicture(SKBitmap Picture, Box Extent, int Zoom);
 /// place in the file), and each picture's credit. The character stands among the entities as a
 /// mob on <see cref="Room.Stand"/>, so <see cref="Paint"/> draws two pictures, under and over it.
 /// </summary>
-public sealed class RoomScene
+/// <remarks>
+/// The scene owns the pictures it decoded itself and disposes them. The loose pictures and the
+/// tiles' pictures it is given are lent: whoever lent them disposes them, only once every scene
+/// drawing them has been disposed. Disposing waits for a drawing under way; drawing after that
+/// throws <see cref="ObjectDisposedException"/>, while what needs no picture (the extent, credits,
+/// light) still answers.
+/// </remarks>
+public sealed class RoomScene : IDisposable
 {
     private readonly IReadOnlyDictionary<string, SKImage> _images;
+    // The images decoded here, which this scene disposes.
+    private readonly IReadOnlyList<SKImage> _owned;
+    // Held while drawing and while disposing, so the pictures never go mid-drawing.
+    private readonly Lock _drawing = new();
 
-    private RoomScene(IReadOnlyDictionary<string, SKImage> images) => _images = images;
+    private RoomScene(IReadOnlyDictionary<string, SKImage> images, IReadOnlyList<SKImage> owned) => (_images, _owned) = (images, owned);
+
+    /// <summary>Whether the scene has let go of its pictures and can no longer be drawn.</summary>
+    public bool IsDisposed { get; private set; }
+
+    public void Dispose()
+    {
+        lock (_drawing)
+        {
+            if (IsDisposed)
+                return;
+            IsDisposed = true;
+            foreach (var image in _owned)
+                image.Dispose();
+            _floor?.Picture.Dispose();
+            _floor = null;
+            foreach (var lit in _litItems.Values)
+                lit?.Image.Dispose();
+            _litItems.Clear();
+        }
+    }
 
     /// <summary>The fork commit the pictures were read from.</summary>
     public required string Commit { get; init; }
@@ -106,14 +153,15 @@ public sealed class RoomScene
     /// <summary>
     /// Puts the plan's pictures together. <paramref name="rsiFile"/> gives an RSI file's bytes (null
     /// when the fork lacks it), <paramref name="picture"/> a loose picture with its credit, and
-    /// <paramref name="tile"/> a tile prototype's picture. A file that is missing or cannot be read
-    /// leaves out what draws from it.
+    /// <paramref name="tile"/> a tile prototype's picture; those two are lent, never disposed by
+    /// the scene. A file that is missing or cannot be read leaves out what draws from it.
     /// </summary>
     public static RoomScene Build(RoomPlan plan, string commit, Func<string, byte[]?> rsiFile,
         Func<string, (SKImage? Image, CreditLine Credit)?> picture, Func<string, TilePicture> tile)
     {
         var metas = new Dictionary<string, RsiMeta?>(StringComparer.Ordinal);
         var images = new Dictionary<string, SKImage>(StringComparer.Ordinal);
+        var owned = new List<SKImage>();
         var credits = new Dictionary<string, CreditLine>(StringComparer.Ordinal);
 
         RsiMeta? Meta(string rsi)
@@ -150,7 +198,11 @@ public sealed class RoomScene
                     credits[path] = found.Credit;
             }
             else
+            {
                 image = Decode(rsiFile(path));
+                if (image != null)
+                    owned.Add(image);
+            }
             if (image == null)
                 return null;
             images[path] = image;
@@ -190,7 +242,7 @@ public sealed class RoomScene
             });
         }
 
-        var scene = new RoomScene(images)
+        var scene = new RoomScene(images, owned)
         {
             Commit = commit,
             Room = plan.Room,
@@ -309,6 +361,15 @@ public sealed class RoomScene
     /// </summary>
     public RoomPicture Paint(SKColor plate, bool lit = false)
     {
+        lock (_drawing)
+        {
+            ObjectDisposedException.ThrowIf(IsDisposed, this);
+            return PaintNow(plate, lit);
+        }
+    }
+
+    private RoomPicture PaintNow(SKColor plate, bool lit)
+    {
         var light = lit ? Light : null;
         var extent = Extent();
         var width = (int)(extent.MaxX - extent.MinX) * (int)SpriteMath.PixelsPerTile;
@@ -388,9 +449,20 @@ public sealed class RoomScene
     /// y-sort key its square's south edge, after every entity of the same depth and key (as
     /// <see cref="OverCharacter"/> has it for one), so a counter a row south of one character
     /// draws over it and under a character south of the counter. When <paramref name="lit"/>,
-    /// each character is lit where it stands, its unshaded layers keeping their colour.
+    /// each character is lit where it stands, its unshaded layers keeping their colour. The tiles,
+    /// edges, decals and entities are lit at 32 pixels a tile, as <see cref="Paint"/> lights them,
+    /// and kept, so drawing again with the characters moved lights only the characters.
     /// </summary>
     public GroupRoomPicture PaintGroup(SKColor plate, IReadOnlyList<PlacedCharacter> cast, bool lit = false, int zoom = 1)
+    {
+        lock (_drawing)
+        {
+            ObjectDisposedException.ThrowIf(IsDisposed, this);
+            return PaintGroupNow(plate, cast, lit, zoom);
+        }
+    }
+
+    private GroupRoomPicture PaintGroupNow(SKColor plate, IReadOnlyList<PlacedCharacter> cast, bool lit, int zoom)
     {
         var light = lit ? Light : null;
         var extent = GroupExtent(cast);
@@ -399,25 +471,13 @@ public sealed class RoomScene
         var height = (int)((extent.MaxY - extent.MinY) * size);
         var view = new Matrix3x2(size, 0, 0, -size, -extent.MinX * size, extent.MaxY * size);
         var sampling = new SKSamplingOptions(SKFilterMode.Nearest);
-        using var paint = new SKPaint { IsAntialias = false };
 
         var picture = new SKBitmap(Math.Max(1, width), Math.Max(1, height), SKColorType.Rgba8888, SKAlphaType.Premul);
         using var canvas = new SKCanvas(picture);
         canvas.Clear(SKColors.Transparent);
-        foreach (var tile in Tiles)
-        {
-            var x = (tile.X - extent.MinX) * size;
-            var y = (extent.MaxY - tile.Y - 1) * size;
-            if (!tile.Picture.Draw(canvas, tile.Tile, x, y, size, sampling, paint))
-            {
-                paint.Color = plate;
-                canvas.DrawRect(x, y, size, size, paint);
-            }
-        }
-        foreach (var item in Edges.Concat(Decals))
-            PaintItem(canvas, view, item, sampling);
-        canvas.Flush();
-        light?.LightPicture(picture, extent.MinX, extent.MaxY, 1 / size, 1 / size);
+        // The tiles, edges and decals never move with the characters: drawn and lit once at 32
+        // pixels a tile, as Paint draws them, and laid down scaled up whole pixel by whole pixel.
+        canvas.DrawImage(Floor(plate, light, extent), SKRect.Create(width, height), sampling, null);
 
         // The characters among the entities, each after the entities of its depth and key, in cast order among themselves.
         var order = Entities.Select((e, i) => (Depth: e.DrawDepth, Sort: e.SortY, Index: e.Index, Entity: (EntityVisual?)e, Character: -1))
@@ -429,7 +489,12 @@ public sealed class RoomScene
             if (entity != null)
             {
                 foreach (var item in entity.Items)
-                    PaintItem(canvas, view, item, sampling, light, extent, size);
+                {
+                    if (light != null && !item.Unshaded)
+                        PaintLitItem(canvas, item, sampling, light, extent, size);
+                    else
+                        PaintItem(canvas, view, item, sampling);
+                }
                 continue;
             }
             var character = cast[index];
@@ -440,6 +505,83 @@ public sealed class RoomScene
                 (bounds.MaxX - bounds.MinX) * size, (bounds.MaxY - bounds.MinY) * size), sampling, null);
         }
         return new GroupRoomPicture(picture, extent, zoom);
+    }
+
+    // The tiles, their edges and the decals over an extent at 32 pixels a tile, lit when there is
+    // a light, as last drawn: a drag moves only the characters, so the same is asked for again.
+    private (SKColor Plate, LightField? Light, Box Extent, SKImage Picture)? _floor;
+
+    private SKImage Floor(SKColor plate, LightField? light, Box extent)
+    {
+        if (_floor is { } kept && kept.Plate == plate && kept.Light == light && kept.Extent == extent)
+            return kept.Picture;
+        _floor?.Picture.Dispose();
+        _floor = null;
+        var size = SpriteMath.PixelsPerTile;
+        var view = new Matrix3x2(size, 0, 0, -size, -extent.MinX * size, extent.MaxY * size);
+        var sampling = new SKSamplingOptions(SKFilterMode.Nearest);
+        using var paint = new SKPaint { IsAntialias = false };
+        using var floor = new SKBitmap(Math.Max(1, (int)((extent.MaxX - extent.MinX) * size)), Math.Max(1, (int)((extent.MaxY - extent.MinY) * size)),
+            SKColorType.Rgba8888, SKAlphaType.Premul);
+        using (var canvas = new SKCanvas(floor))
+        {
+            canvas.Clear(SKColors.Transparent);
+            foreach (var tile in Tiles)
+            {
+                var x = (tile.X - extent.MinX) * size;
+                var y = (extent.MaxY - tile.Y - 1) * size;
+                if (!tile.Picture.Draw(canvas, tile.Tile, x, y, size, sampling, paint))
+                {
+                    paint.Color = plate;
+                    canvas.DrawRect(x, y, size, size, paint);
+                }
+            }
+            foreach (var item in Edges.Concat(Decals))
+                PaintItem(canvas, view, item, sampling);
+            canvas.Flush();
+        }
+        light?.LightPicture(floor, extent.MinX, extent.MaxY, 1 / size, 1 / size);
+        var image = SKImage.FromBitmap(floor);
+        _floor = (plate, light, extent, image);
+        return image;
+    }
+
+    // Each shaded entity picture lit at 32 pixels a tile, as Paint lights it, with the pixel of
+    // the world its top-left corner falls on; it never moves, so a drag draws it from here.
+    private readonly Dictionary<DrawItem, (SKImage Image, int Left, int Top)?> _litItems = [];
+
+    // An entity's picture lit where it stands, laid down scaled up whole pixel by whole pixel.
+    private void PaintLitItem(SKCanvas canvas, DrawItem item, SKSamplingOptions sampling, LightField light, Box extent, float size)
+    {
+        if (!_litItems.TryGetValue(item, out var lit))
+            _litItems[item] = lit = LightItem(item, sampling, light);
+        if (lit is not { } found)
+            return;
+        var tile = SpriteMath.PixelsPerTile;
+        var scale = size / tile;
+        canvas.DrawImage(found.Image, SKRect.Create((found.Left / tile - extent.MinX) * size, (extent.MaxY + found.Top / tile) * size,
+            found.Image.Width * scale, found.Image.Height * scale), sampling, null);
+    }
+
+    private (SKImage Image, int Left, int Top)? LightItem(DrawItem item, SKSamplingOptions sampling, LightField light)
+    {
+        var size = SpriteMath.PixelsPerTile;
+        var bounds = item.Bounds;
+        // In the world's pixels, +y down.
+        var left = (int)MathF.Floor(bounds.MinX * size);
+        var right = (int)MathF.Ceiling(bounds.MaxX * size);
+        var top = (int)MathF.Floor(-bounds.MaxY * size);
+        var bottom = (int)MathF.Ceiling(-bounds.MinY * size);
+        if (right <= left || bottom <= top)
+            return null;
+        using var layer = new SKBitmap(right - left, bottom - top, SKColorType.Rgba8888, SKAlphaType.Premul);
+        using (var layerCanvas = new SKCanvas(layer))
+        {
+            layerCanvas.Clear(SKColors.Transparent);
+            PaintItem(layerCanvas, new Matrix3x2(size, 0, 0, -size, -left, -top), item, sampling);
+        }
+        light.LightPicture(layer, left / size, -top / size, 1 / size, 1 / size);
+        return (SKImage.FromBitmap(layer), left, top);
     }
 
     // An entity's picture, lit when there is a light and it is shaded: drawn on its own over the

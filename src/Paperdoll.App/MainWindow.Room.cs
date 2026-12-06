@@ -32,8 +32,12 @@ public partial class MainWindow
     private readonly record struct RoomKey(ForkContent Content, string Room);
 
     // The last room drawn, evenly lit and, when a light shines in it, lit. It is shown only while
-    // it is the room the preview wants.
+    // it is the room the preview wants. Its pictures are this window's: they go when another room
+    // takes its place and when the window closes. The scene is the session's, only borrowed.
     private (RoomKey Key, RoomScene Scene, RoomPicture Picture, RoomPicture? Lit)? _room;
+
+    // Whether the window has closed and let go of the room's pictures; and whether it is set to.
+    private bool _roomClosed, _roomCleanUpSet;
 
     // The request under way, or the last one made, and what stops it.
     private RoomKey? _roomAsked;
@@ -43,7 +47,8 @@ public partial class MainWindow
     // or fork changes, or the floor is chosen again.
     private (RoomKey Key, string Note, string Problem)? _roomEnded;
 
-    // The room the main preview last drew and at what size, for the credits and pictures.
+    // The room the main preview last drew and at what size, for the credits and pictures. Its
+    // pictures are _room's; a picture made from them that outlives them takes a copy.
     private (RoomScene Scene, RoomPicture Picture, int Width, int Height, int Zoom)? _roomShown;
 
     /// <summary>Shows the floor settings.</summary>
@@ -185,6 +190,11 @@ public partial class MainWindow
     // kept only while it is still what the preview wants.
     private async void AskRoom(RoomKey key, Room room)
     {
+        if (!_roomCleanUpSet)
+        {
+            _roomCleanUpSet = true;
+            Closed += (_, _) => ForgetRoomPictures();
+        }
         _roomCancel?.Cancel();
         var cancel = _roomCancel = new CancellationTokenSource();
         _roomAsked = key;
@@ -194,12 +204,23 @@ public partial class MainWindow
             var scene = await session.RoomAsync(room, cancel.Token);
             // Drawn once each way, away from the window's thread; every frame after reuses the pictures.
             var (picture, lit) = await Task.Run(() => (scene.Paint(FloorCanvas.Plate), scene.Light == null ? null : scene.Paint(FloorCanvas.Plate, lit: true)), cancel.Token);
-            if (cancel.IsCancellationRequested)
+            if (cancel.IsCancellationRequested || _roomClosed)
+            {
+                picture.Dispose();
+                lit?.Dispose();
                 return;
-            _room = (key, scene, picture, lit);
+            }
+            KeepRoom((key, scene, picture, lit));
         }
         catch (OperationCanceledException) when (cancel.IsCancellationRequested)
         {
+            return;
+        }
+        catch (ObjectDisposedException) when (!cancel.IsCancellationRequested)
+        {
+            // A fork load let the scene go while it was drawn: the next drawing asks again.
+            if (_roomCancel == cancel)
+                _roomAsked = null;
             return;
         }
         catch (OperationCanceledException)
@@ -228,6 +249,26 @@ public partial class MainWindow
             if (session == _session)
                 ShowFloorChange();
         });
+    }
+
+    // Keeps a room's pictures in place of the last, which go.
+    private void KeepRoom((RoomKey Key, RoomScene Scene, RoomPicture Picture, RoomPicture? Lit)? room)
+    {
+        if (_room is { } before)
+        {
+            before.Picture.Dispose();
+            before.Lit?.Dispose();
+        }
+        // The preview drew the pictures that went; it is drawn again from the new ones.
+        _roomShown = null;
+        _room = room;
+    }
+
+    private void ForgetRoomPictures()
+    {
+        _roomClosed = true;
+        _roomCancel?.Cancel();
+        KeepRoom(null);
     }
 
     // Why the demo room shown could not be drawn, and room files that could not be read, for the

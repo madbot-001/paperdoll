@@ -11,14 +11,19 @@ public partial class MainWindow
         if (_loading || _session?.Look == null || _session.File == null)
             return;
         CommitTyping();
+        // A species tried in the picker is only previewed: the picture, its words and its credits
+        // are all of the character itself.
+        if (_picking)
+            EndSpeciesPicker();
         try
         {
             var session = _session;
             var name = string.IsNullOrWhiteSpace(session.File.Name) ? "Unnamed" : session.File.Name.Trim();
             var sides = new[] { Direction.South, Direction.North, Direction.East, Direction.West }.Select(d => session.Render(d)).ToList();
-            // The demo room as the preview shows it; the picture credits what of it it draws.
+            // The demo room as the preview shows it; the picture credits what of it it draws. The
+            // share window gets pictures of its own, which stay while this window changes room.
             var room = _roomShown is { } shown
-                ? new ShareRoom(shown.Scene, shown.Picture, ShareCredit, pictures => FullCredits(name, pictures, $"The {shown.Scene.Room.Name} demo room around the character:"))
+                ? new ShareRoom(shown.Scene, shown.Picture.Copy(), ShareCredit, pictures => FullCredits(name, pictures, $"The {shown.Scene.Room.Name} demo room around the character:"))
                 : null;
             var request = new ShareRequest(sides, session.SpriteScale(), new Preview.ShareText(name, ShareSubtitle(), ShareCredit([])), FullCredits(name, [], null), name + ".png", room);
             await new ShareWindow(request, _settings.Share ?? new(), options =>

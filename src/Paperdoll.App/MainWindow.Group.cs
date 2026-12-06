@@ -9,6 +9,8 @@ public partial class MainWindow
         if (_loading || _session?.Content == null)
             return;
         CommitTyping();
+        if (_picking)
+            EndSpeciesPicker();
         try
         {
             // The open character as the preview shows it, copied: the group picture never changes it.

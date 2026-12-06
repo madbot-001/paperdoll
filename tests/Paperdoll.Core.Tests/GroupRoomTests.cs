@@ -77,6 +77,42 @@ public class GroupRoomTests
     }
 
     [Fact]
+    public async Task Drawing_again_with_a_character_moved_draws_what_a_fresh_room_draws()
+    {
+        // What is kept from one drawing to the next leaves nothing of where the character stood.
+        var kept = await Scene(TestRooms.LitRoom);
+        var fresh = await Scene(TestRooms.LitRoom.Replace("name: Lit bar", "name: Lit bar again"));
+        using var doll = TestRooms.Wearing("PlainVest");
+        kept.PaintGroup(SKColors.Black, [new(doll, 1, 1, new Vector2(1.5f, 1.5f))], lit: true, zoom: 3).Picture.Dispose();
+
+        using var moved = kept.PaintGroup(SKColors.Black, [new(doll, 1, 1, new Vector2(2.5f, 1.5f))], lit: true, zoom: 3).Picture;
+        using var drawn = fresh.PaintGroup(SKColors.Black, [new(doll, 1, 1, new Vector2(2.5f, 1.5f))], lit: true, zoom: 3).Picture;
+
+        Assert.Equal(drawn.Bytes, moved.Bytes);
+    }
+
+    [Fact]
+    public async Task A_room_drawn_bigger_is_lit_as_at_32_pixels_a_tile_scaled_up()
+    {
+        // The room is lit as the preview lights it, a room's pixel at a time, however big it is drawn.
+        var scene = await Scene(TestRooms.LitRoom);
+        using var doll = TestRooms.Wearing("PlainVest");
+        PlacedCharacter[] cast = [new(doll, 1, 1, new Vector2(1.5f, 1.5f))];
+        var small = scene.PaintGroup(SKColors.Black, cast, lit: true);
+        var big = scene.PaintGroup(SKColors.Black, cast, lit: true, zoom: 3);
+
+        Assert.Equal(small.Extent, big.Extent);
+        for (var y = 0; y < small.Picture.Height; y++)
+        for (var x = 0; x < small.Picture.Width; x++)
+        {
+            Assert.Equal(small.Picture.GetPixel(x, y), big.Picture.GetPixel(3 * x, 3 * y));
+            Assert.Equal(small.Picture.GetPixel(x, y), big.Picture.GetPixel(3 * x + 2, 3 * y + 2));
+        }
+        small.Picture.Dispose();
+        big.Picture.Dispose();
+    }
+
+    [Fact]
     public async Task Each_character_is_lit_where_it_stands_and_its_unshaded_layers_keep_their_colour()
     {
         // The lamp is on square (0, 1); one character stands beside it, one three squares east.

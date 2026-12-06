@@ -81,6 +81,35 @@ public class GroupRoomWindowTests
     }
 
     [Fact]
+    public async Task A_room_that_arrives_after_the_window_closes_draws_nothing()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var editor = TestForks.Session();
+        await editor.LoadForkAsync(TestRooms.Fork, update: false, ct: ct);
+        editor.NewCharacter("Human");
+        editor.PreviewJob = "Clerk";
+        var room = Room.TryParse(TestRooms.Room, out _)!;
+        var rooms = new RoomCatalog(new Dictionary<string, Room> { ["bar"] = room }, []);
+
+        await HeadlessApp.Session.Dispatch(async () =>
+        {
+            var options = new GroupOptions(Layout: GroupLayout.DemoRoom, Zoom: 2);
+            // The room is asked for as the window opens, and the window closes before it comes.
+            var window = new GroupPictureWindow(editor, editor.CastFromOpen(), options, _ => { }, rooms);
+            window.Show();
+            window.Close();
+            await editor.RoomAsync(room, ct);
+            DemoRoomTests.WaitFor(() => typeof(GroupPictureWindow).GetField("_roomCancel", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(window) == null);
+
+            Assert.Null(window.Scene);
+            Assert.Null(window.RoomView);
+            Assert.Null(typeof(GroupPictureWindow).GetField("_roomArea", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(window));
+            Assert.Equal(IntPtr.Zero, window.Picture?.Handle ?? IntPtr.Zero);
+            return true;
+        }, ct);
+    }
+
+    [Fact]
     public Task Characters_are_placed_on_open_squares_spiralling_out_from_where_one_stands() => InRoom((window, _) =>
     {
         var places = window.Cast.Select(m => m.Place).ToList();
@@ -90,6 +119,9 @@ public class GroupRoomWindowTests
         Assert.Equal(TestRooms.Red, At(window, 1.5f, 1.8f));
         Assert.True(Find<Grid>(window, "RoomPanel").IsVisible);
         Assert.False(Find<Grid>(window, "LineupPanel").IsVisible);
+        // Where each stands is not its place in the list, so the arrows say they move it in the list.
+        Assert.Equal("Move earlier in the cast list", ToolTip.GetTip(Find<Button>(window, "UpButton")));
+        Assert.Equal("Move later in the cast list", ToolTip.GetTip(Find<Button>(window, "DownButton")));
         Assert.Contains("The Test bar demo room around them:", window.FullCredits);
         return Task.CompletedTask;
     });

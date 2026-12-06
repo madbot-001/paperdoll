@@ -7,13 +7,17 @@ using SkiaSharp;
 
 namespace Paperdoll.App;
 
-/// <summary>What the share window pictures: the character facing each way (front first), and the words to go with it.</summary>
+/// <summary>
+/// What the share window pictures: the character facing each way (front first), and the words to
+/// go with it. The window takes the sides and the room's picture, and disposes them when it closes.
+/// </summary>
 /// <param name="Room">The demo room the preview shows, when it shows one.</param>
 public sealed record ShareRequest(IReadOnlyList<SKBitmap> Sides, (float X, float Y) Scale, ShareText Text, string FullCredits, string FileName, ShareRoom? Room = null);
 
 /// <summary>
 /// The demo room to put behind the character, as drawn, and the credit line and full credits that
-/// then name the room's pictures drawn, given those pictures.
+/// then name the room's pictures drawn, given those pictures. The picture is the share window's
+/// own; the scene, the session's, is read only for what it holds, never drawn.
 /// </summary>
 public sealed record ShareRoom(Core.Rooms.RoomScene Scene, Core.Rooms.RoomPicture Picture, Func<IReadOnlyList<Core.Editing.CreditLine>, string> Credit,
     Func<IReadOnlyList<Core.Editing.CreditLine>, string> FullCredits);
@@ -37,6 +41,7 @@ public partial class ShareWindow : Window
     // The full credits of the picture as drawn, which name the floor tiles in it.
     private string _fullCredits = "";
     private bool _reading;
+    private readonly ButtonFlash _flash = new();
 
     public ShareWindow() => InitializeComponent();
 
@@ -71,8 +76,10 @@ public partial class ShareWindow : Window
         Redraw();
         Closed += (_, _) =>
         {
+            _flash.StopAll();
             foreach (var side in request.Sides)
                 side.Dispose();
+            request.Room?.Picture.Dispose();
             _picture?.Dispose();
             _shown?.Dispose();
         };
@@ -126,6 +133,7 @@ public partial class ShareWindow : Window
                 throw new InvalidOperationException("there is no clipboard to copy to");
             await Clipboard.SetBitmapAsync(_shown);
             StatusText.Text = "Copied. Paste it wherever you want to share it.";
+            _flash.Show(CopyButton, "Copied");
         }
         catch (Exception ex)
         {
@@ -163,6 +171,7 @@ public partial class ShareWindow : Window
                 throw new InvalidOperationException("there is no clipboard to copy to");
             await Clipboard.SetTextAsync(_fullCredits);
             StatusText.Text = "Copied the full sprite credits, to post along with the picture.";
+            _flash.Show(CopyCreditsButton, "Copied");
         }
         catch (Exception ex)
         {
