@@ -449,9 +449,8 @@ public partial class MainWindow : Window
     {
         if (_session == null)
             return false;
-        // A server is matched on the character as it is now.
-        if (tab == ForksTab.Servers)
-            CommitTyping();
+        // Any fork or server chosen is loaded against the character as it is now.
+        CommitTyping();
         var result = await new ForksWindow(_session, ShowFilesAsync, LauncherFolders, _settings.ShowAdultForks, show =>
         {
             _settings = _settings with { ShowAdultForks = show };

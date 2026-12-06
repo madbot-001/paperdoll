@@ -440,6 +440,39 @@ public sealed class ServersTabTests : IDisposable
             Dispatcher.UIThread.RunJobs();
             Click(window, "CheckButton");
             Assert.Contains("is not a server address", Runs(window));
+            Assert.False(CanMatch(window));
+            return Task.FromResult(true);
+        });
+    }
+
+    [Fact]
+    public async Task Switching_a_fork_back_to_Download_on_the_Forks_tab_rechecks_the_picked_server_on_return_without_asking_it_again()
+    {
+        var (session, servers, _) = await WithDeltaVAt(FakeServers.A);
+        await using var _s = session;
+        var folder = TestGameFolders.Write(Directory.CreateDirectory(Path.Combine(_root, "wd")).FullName, "b");
+        TestGameFolders.Git(folder, "https://github.com/space-wizards/space-station-14");
+        await session.UseFolderAsync(Upstream, folder, TestContext.Current.CancellationToken);
+
+        await OnWindow(session, window =>
+        {
+            Pick(window, "Wizards Folder");
+            Assert.False(CanMatch(window));
+            Assert.Contains("switch Wizard's Den (upstream) back to Download", CopyLine(window));
+            Assert.Equal(1, servers.InfoRequests("folder"));
+
+            var tabs = Find<TabControl>(window, "Tabs");
+            tabs.SelectedItem = Find<TabItem>(window, "ForksPage");
+            WaitForForks(window);
+            var grid = Find<DataGrid>(window, "ForkGrid");
+            grid.SelectedItem = grid.ItemsSource!.Cast<ForkRow>().Single(r => r.Fork.Id == "upstream");
+            Click(window, "DownloadButton");
+            DemoRoomTests.WaitFor(() => session.SourceOf("upstream").Kind == ForkSourceKind.Download);
+
+            tabs.SelectedItem = Find<TabItem>(window, "ServersPage");
+            DemoRoomTests.WaitFor(() => CanMatch(window));
+            Assert.Equal("Wizard's Den (upstream) is not downloaded yet. Match will download build dddddddd.", CopyLine(window));
+            Assert.Equal(1, servers.InfoRequests("folder"));
             return Task.FromResult(true);
         });
     }
@@ -635,7 +668,9 @@ public sealed class ServersTabTests : IDisposable
     }
 
     // The main window over these servers, on a new character in fork A.
-    private static async Task OnMain(Func<MainWindow, FakeServers, Task> test)
+    private static Task OnMain(Func<MainWindow, FakeServers, Task> test) => OnMain((window, servers, _) => test(window, servers));
+
+    private static async Task OnMain(Func<MainWindow, FakeServers, EditorSession, Task> test)
     {
         var ct = TestContext.Current.CancellationToken;
         var servers = new FakeServers();
@@ -649,7 +684,7 @@ public sealed class ServersTabTests : IDisposable
             Dispatcher.UIThread.RunJobs();
             try
             {
-                await test(window, servers);
+                await test(window, servers, editor);
             }
             finally
             {
@@ -699,5 +734,22 @@ public sealed class ServersTabTests : IDisposable
 
         Assert.Equal("Could not match ss14://mystery.example.org: This server runs hardlight, which Paperdoll does not know.", window.FindControl<TextBlock>("StatusText")!.Text);
         await Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task Opening_the_Forks_window_from_the_toolbar_commits_unsaved_typing_before_showing_it() => OnMain((window, _, editor) =>
+    {
+        var nameBox = window.GetVisualDescendants().OfType<TextBox>().Single(b => b.PlaceholderText == "Name (required in the game)");
+        nameBox.Focus();
+        nameBox.Text = "Typed Name";
+        Dispatcher.UIThread.RunJobs();
+        Assert.NotEqual("Typed Name", editor.File!.Name);
+
+        var forks = window.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "Forks...");
+        forks.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        DemoRoomTests.WaitFor(() => window.OwnedWindows.OfType<ForksWindow>().Any());
+
+        Assert.Equal("Typed Name", editor.File!.Name);
+        return Task.CompletedTask;
     });
 }

@@ -226,6 +226,7 @@ public partial class ForksWindow : Window
                 try
                 {
                     await Task.Run(() => _session.UseFolderAsync(other.Fork, other.Folder));
+                    _forksChanged = true;
                     _sourcesChanged?.Invoke();
                     report = $"{other.Fork.Name} is now read from {other.Folder}, as it is on disk.";
                 }
@@ -285,6 +286,7 @@ public partial class ForksWindow : Window
         try
         {
             await Task.Run(() => _session.UseDownloadAsync(row.Fork));
+            _forksChanged = true;
             _sourcesChanged?.Invoke();
             await RefreshAsync();
             SelectFork(row.Fork.Id);
@@ -336,6 +338,7 @@ public partial class ForksWindow : Window
         try
         {
             await Task.Run(() => _session.RemoveForkAsync(row.Fork));
+            _forksChanged = true;
             if (row.Folder != null || row.FromLauncher)
                 _sourcesChanged?.Invoke();
             await RefreshAsync();

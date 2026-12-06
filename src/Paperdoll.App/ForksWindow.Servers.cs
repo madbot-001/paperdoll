@@ -42,6 +42,9 @@ public partial class ForksWindow
     // A double-click on a row that was still being checked: match as soon as it is found matchable.
     private bool _matchWhenChecked;
 
+    // A fork's source or download changed on the Forks tab, so any checked server is compared again on return.
+    private bool _forksChanged;
+
     private HttpClient Http => _session?.ServerHttp ?? FallbackHttp;
 
     /// <summary>The tab being shown.</summary>
@@ -62,7 +65,15 @@ public partial class ForksWindow
         OpenButton.IsDefault = Tab == ForksTab.Forks;
         MatchButton.IsDefault = Tab == ForksTab.Servers;
         if (_opened && Tab == ForksTab.Servers)
+        {
             _ = EnsureHubAsync();
+            if (_forksChanged)
+            {
+                _forksChanged = false;
+                if (_look is { Pending: false, Failure: null } look)
+                    _ = CheckAsync(look.Name, look.Address, force: false);
+            }
+        }
     }
 
     // Asks the hub for its servers, the first time the tab is shown (and again after a failure).
@@ -182,7 +193,7 @@ public partial class ForksWindow
             }
             catch (FormatException ex)
             {
-                _look = null;
+                _look = new Look(address, address, false, Failure: ex.Message);
                 ShowStrip(ex.Message, "", "");
                 UpdateMatch();
                 return;
@@ -253,8 +264,10 @@ public partial class ForksWindow
             {
                 var distance = await DistanceAsync(session, fork, local, build.Version!, token);
                 if (!token.IsCancellationRequested && DescribeDistance(distance) is { } line)
+                {
                     DistanceText.Text = line;
-                DistanceText.IsVisible = DistanceText.Text?.Length > 0;
+                    DistanceText.IsVisible = true;
+                }
             }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -268,6 +281,12 @@ public partial class ForksWindow
             _look = new Look(name, address, false, Failure: e.Message);
             ShowStrip($"Could not ask {name} what it runs: {e.Message}", "", "");
             UpdateMatch();
+        }
+        finally
+        {
+            if (_checking == cancel)
+                _checking = null;
+            cancel.Dispose();
         }
     }
 
