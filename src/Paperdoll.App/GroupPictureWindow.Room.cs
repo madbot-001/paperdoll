@@ -67,9 +67,12 @@ public partial class GroupPictureWindow
         RoomPanel.IsVisible = room;
     }
 
-    // The room's scene, asked for when it is not here yet.
+    // The room's scene, asked for when it is not here yet. The scene is the session's, only
+    // borrowed; one the session has let go is asked for again.
     private RoomScene? SceneFor(Room room)
     {
+        if (_scene is { IsDisposed: true })
+            (_scene, _sceneAsked) = (null, null);
         if (_scene is { } scene && scene.Room.Id == room.Id && scene.Room.Text == room.Text && scene.Commit == _session?.Content?.Commit)
             return scene;
         if (_sceneAsked != room)
@@ -85,7 +88,8 @@ public partial class GroupPictureWindow
         try
         {
             var scene = await _session!.RoomAsync(room, cancel.Token);
-            if (cancel.IsCancellationRequested)
+            // Closed meanwhile: the window has let go of its pictures and draws no more.
+            if (_closed || cancel.IsCancellationRequested)
                 return;
             _scene = scene;
             // Places in another room mean nothing here: everyone is placed again.
@@ -94,14 +98,20 @@ public partial class GroupPictureWindow
             PlaceNew();
             Redraw();
         }
-        catch (Exception ex) when (!cancel.IsCancellationRequested)
+        catch (Exception ex) when (!cancel.IsCancellationRequested && !_closed)
         {
             _sceneAsked = null;
             StatusText.Text = $"Could not draw the {room.Name} demo room: {ex.Message}";
         }
         catch (OperationCanceledException)
         {
-            // Another room was asked for.
+            // Another room was asked for, or the window closed.
+        }
+        finally
+        {
+            if (_roomCancel == cancel)
+                _roomCancel = null;
+            cancel.Dispose();
         }
     }
 
@@ -244,11 +254,9 @@ public partial class GroupPictureWindow
         var square = Square(place);
         using var fill = new SKPaint { Color = Amber.WithAlpha(48) };
         canvas.DrawRect(SKRect.Create(Left(square.X), Top(square.Y + 1), tile, tile), fill);
-        using var dashes = new SKPaint
-        {
-            Color = Amber, Style = SKPaintStyle.Stroke, StrokeWidth = Math.Max(1, view.Zoom / 2f),
-            PathEffect = SKPathEffect.CreateDash([3f * view.Zoom, 2f * view.Zoom], 0),
-        };
+        // A paint does not dispose its path effect.
+        using var dash = SKPathEffect.CreateDash([3f * view.Zoom, 2f * view.Zoom], 0);
+        using var dashes = new SKPaint { Color = Amber, Style = SKPaintStyle.Stroke, StrokeWidth = Math.Max(1, view.Zoom / 2f), PathEffect = dash };
         canvas.DrawRect(new SKRect(Left(bounds.MinX), Top(bounds.MaxY), Left(bounds.MaxX), Top(bounds.MinY)), dashes);
         return shown;
     }

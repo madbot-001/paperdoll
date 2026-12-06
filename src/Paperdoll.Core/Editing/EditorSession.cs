@@ -165,6 +165,8 @@ public sealed partial class EditorSession : IAsyncDisposable
         var running = _downloads;
         _downloads = new CancellationTokenSource();
         await running.CancelAsync();
+        // Cancelled first, so a token still held from it reads as cancelled.
+        running.Dispose();
         await _storeTurn.WaitAsync(ct);
     }
 
@@ -458,6 +460,7 @@ public sealed partial class EditorSession : IAsyncDisposable
         var ended = _dressUpRound;
         _dressUpRound = new CancellationTokenSource();
         ended.Cancel();
+        ended.Dispose();
     }
 
     public void WearNothing(string slot)
@@ -1253,7 +1256,18 @@ public sealed partial class EditorSession : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        if (_disposed)
+            return;
+        _disposed = true;
+        // Work still under way stops; the rooms and their pictures go.
+        await _downloads.CancelAsync();
+        await _dressUpRound.CancelAsync();
+        ForgetRooms(_ => true);
+        _downloads.Dispose();
+        _dressUpRound.Dispose();
         if (_reader != null)
             await _reader.DisposeAsync();
     }
+
+    private bool _disposed;
 }

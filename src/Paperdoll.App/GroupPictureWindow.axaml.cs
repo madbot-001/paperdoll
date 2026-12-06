@@ -35,6 +35,8 @@ public partial class GroupPictureWindow : Window
     private SKBitmap? _picture;
     private Avalonia.Media.Imaging.Bitmap? _shown;
     private bool _reading;
+    // Set once the window has closed and let go of its pictures: work still under way then makes no more.
+    private bool _closed;
 
     public GroupPictureWindow() => InitializeComponent();
 
@@ -78,6 +80,7 @@ public partial class GroupPictureWindow : Window
         AddHandler(DragDrop.DropEvent, OnDrop);
         Closed += (_, _) =>
         {
+            _closed = true;
             foreach (var (_, sprite) in _cast)
                 sprite.Dispose();
             _cast.Clear();
@@ -133,7 +136,7 @@ public partial class GroupPictureWindow : Window
     // named in the status line, and the rest are still added.
     private async Task AddAsync(IReadOnlyList<(string Name, Func<Task<Stream>> Open)> files)
     {
-        if (_session == null || files.Count == 0)
+        if (_session == null || _closed || files.Count == 0)
             return;
         var failed = new List<string>();
         var added = 0;
@@ -144,6 +147,9 @@ public partial class GroupPictureWindow : Window
                 string text;
                 await using (var stream = await open())
                     text = await Core.Profiles.CharacterFile.ReadTextAsync(stream);
+                // Closed while the file was read: the window has let go of its pictures.
+                if (_closed)
+                    return;
                 var member = _session.CastFromText(text, name);
                 _cast.Add((member, _session.RenderCast(member)));
                 added++;
@@ -347,7 +353,7 @@ public partial class GroupPictureWindow : Window
 
     private void Redraw()
     {
-        if (_session == null)
+        if (_session == null || _closed)
             return;
         var members = _cast.Select(c => c.Member).ToList();
         var credits = _session.CastCredits(members);
@@ -451,7 +457,7 @@ public partial class GroupPictureWindow : Window
             DefaultExtension = "png",
             FileTypeChoices = [PngFiles],
         });
-        if (file == null || _picture == null)
+        if (file == null || _picture == null || _closed)
             return;
         try
         {

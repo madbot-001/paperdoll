@@ -252,6 +252,31 @@ public sealed class GameFolderTests : IDisposable
     }
 
     [Fact]
+    public async Task Loading_the_folder_again_lets_the_rooms_and_pictures_of_its_last_reading_go()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var folder = Clone("r");
+        var (session, _) = await FromFolder(TestRooms.Fork, folder);
+        await using var _s = session;
+        await session.LoadForkAsync(TestRooms.Fork, update: false, ct: ct);
+        var before = session.Content!.Commit;
+        var scene = await session.RoomAsync(Room.TryParse(TestRooms.Room, out _)!, ct);
+        var lent = scene.Tiles.Select(t => t.Picture.Strip).OfType<SKImage>().First();
+
+        File.AppendAllText(Path.Combine(folder, "Resources", "Prototypes", "body.yml"), "\n");
+        await session.LoadForkAsync(TestRooms.Fork, update: false, ct: ct);
+
+        Assert.NotEqual(before, session.Content.Commit);
+        Assert.True(scene.IsDisposed);
+        Assert.Equal(IntPtr.Zero, lent.Handle);
+        // The new reading draws the room afresh.
+        var again = await session.RoomAsync(Room.TryParse(TestRooms.Room, out _)!, ct);
+        Assert.NotSame(scene, again);
+        using var picture = again.Paint(SKColors.Black);
+        Assert.True(picture.Below.Width > 0);
+    }
+
+    [Fact]
     public async Task Each_load_reads_the_folder_again_picking_up_edited_files_and_its_new_commit()
     {
         var ct = TestContext.Current.CancellationToken;

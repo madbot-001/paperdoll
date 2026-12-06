@@ -13,19 +13,39 @@ namespace Paperdoll.Core.Editing;
 public sealed partial class EditorSession
 {
     // Each room as drawn, once per fork version; a room whose file has changed is drawn again.
+    // The session owns the scenes: a window holding one only borrows it.
     private readonly ConcurrentDictionary<(string Commit, string Room), RoomScene> _roomScenes = new();
 
-    // Each loose picture a room draws (a tile's, or another), with its credit, read once per fork version.
+    // Each loose picture a room draws (a tile's, or another), with its credit, read once per fork
+    // version. The session owns the pictures and lends them to the scenes of that version, so they
+    // go only after those scenes have.
     private readonly ConcurrentDictionary<(string Commit, string Path), (SKImage? Picture, CreditLine Credit)> _tilePictures = new();
+
+    // Held while scenes and pictures are kept or let go, so none is let go while a scene is being
+    // put together from it.
+    private readonly Lock _roomsKept = new();
 
     // A game folder is read again at every load, so a version of one that is not the version now
     // loaded is never drawn again: its rooms and pictures go.
-    private void ForgetOtherFolderVersions(string loaded)
+    private void ForgetOtherFolderVersions(string loaded) =>
+        ForgetRooms(commit => ForkVersions.IsFolder(commit) && commit != loaded);
+
+    // Lets go of the scenes of the versions chosen, then of the pictures they borrowed.
+    private void ForgetRooms(Func<string, bool> version)
     {
-        foreach (var key in _roomScenes.Keys.Where(k => ForkVersions.IsFolder(k.Commit) && k.Commit != loaded))
-            _roomScenes.TryRemove(key, out _);
-        foreach (var key in _tilePictures.Keys.Where(k => ForkVersions.IsFolder(k.Commit) && k.Commit != loaded))
-            _tilePictures.TryRemove(key, out _);
+        lock (_roomsKept)
+        {
+            foreach (var key in _roomScenes.Keys.Where(k => version(k.Commit)))
+            {
+                if (_roomScenes.TryRemove(key, out var scene))
+                    scene.Dispose();
+            }
+            foreach (var key in _tilePictures.Keys.Where(k => version(k.Commit)))
+            {
+                if (_tilePictures.TryRemove(key, out var picture))
+                    picture.Picture?.Dispose();
+            }
+        }
     }
 
     /// <summary>
@@ -53,11 +73,19 @@ public sealed partial class EditorSession
                 // The top folders of Textures that hold the RSIs, as the fork's own load lists them.
                 var folders = ForkContent.ListingRoots(plan.RsiFiles.Select(f => f[..f.LastIndexOf('/')]));
                 var files = await ReadWithPicturesAsync(content, tilePictures.Concat(plan.Pictures.Select(p => textures + p)), others, folders, stop.Token);
-                var scene = RoomScene.Build(plan, content.Commit,
-                    path => files.GetValueOrDefault(textures + path),
-                    path => _tilePictures.TryGetValue((content.Commit, textures + path), out var picture) ? picture : null,
-                    id => TilePictureOf(content, id));
-                return _roomScenes[(content.Commit, room.Id)] = scene;
+                lock (_roomsKept)
+                {
+                    // A fork load since may have let this version's pictures go.
+                    otherWork.ThrowIfCancellationRequested();
+                    var scene = RoomScene.Build(plan, content.Commit,
+                        path => files.GetValueOrDefault(textures + path),
+                        path => _tilePictures.TryGetValue((content.Commit, textures + path), out var picture) ? picture : null,
+                        id => TilePictureOf(content, id));
+                    // A room drawn again for an edited file replaces the one drawn before, which goes.
+                    if (_roomScenes.TryGetValue((content.Commit, room.Id), out var before))
+                        before.Dispose();
+                    return _roomScenes[(content.Commit, room.Id)] = scene;
+                }
             }, stop.Token);
         }
         catch (OperationCanceledException e) when (!ct.IsCancellationRequested && !otherWork.IsCancellationRequested)
@@ -89,14 +117,22 @@ public sealed partial class EditorSession
         var all = folders.Concat(otherFolders).Distinct(StringComparer.Ordinal).ToList();
         var listed = all.Where(f => !all.Any(o => f.StartsWith(o + "/", StringComparison.Ordinal))).ToList();
         var files = await ReadStoreFilesAsync(content, listed, wanted, ct);
-        foreach (var path in missing)
+        lock (_roomsKept)
         {
-            var name = path.StartsWith(ForkContent.TexturesFolder + "/", StringComparison.Ordinal) ? path[(ForkContent.TexturesFolder.Length + 1)..] : path;
-            var file = path[(path.LastIndexOf('/') + 1)..];
-            var credit = CreditFiles.Select(c => TileCredits.Find(files.GetValueOrDefault(ParentOf(path) + "/" + c), file)).FirstOrDefault(c => c != null) is { } found
-                ? new CreditLine(name, found.License, found.Copyright)
-                : new CreditLine(name, null, "no credit listed");
-            _tilePictures[(content.Commit, path)] = (Decode(files.GetValueOrDefault(path)), credit);
+            // Not kept for a version a fork load has let go meanwhile.
+            ct.ThrowIfCancellationRequested();
+            foreach (var path in missing)
+            {
+                var name = path.StartsWith(ForkContent.TexturesFolder + "/", StringComparison.Ordinal) ? path[(ForkContent.TexturesFolder.Length + 1)..] : path;
+                var file = path[(path.LastIndexOf('/') + 1)..];
+                var credit = CreditFiles.Select(c => TileCredits.Find(files.GetValueOrDefault(ParentOf(path) + "/" + c), file)).FirstOrDefault(c => c != null) is { } found
+                    ? new CreditLine(name, found.License, found.Copyright)
+                    : new CreditLine(name, null, "no credit listed");
+                // Read by two requests at once, the picture is kept once.
+                var picture = Decode(files.GetValueOrDefault(path));
+                if (!_tilePictures.TryAdd((content.Commit, path), (picture, credit)))
+                    picture?.Dispose();
+            }
         }
         return others.Where(files.ContainsKey).ToDictionary(p => p, p => files[p], StringComparer.Ordinal);
     }

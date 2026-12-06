@@ -202,6 +202,35 @@ public class GroupPictureTests
     private static T Find<T>(Window window, string name) where T : Control => window.FindControl<T>(name)!;
 
     [Fact]
+    public async Task A_file_read_after_the_window_closes_adds_and_draws_nothing()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var editor = TestForks.Session();
+        await editor.LoadForkAsync(TestRooms.Fork, update: false, ct: ct);
+        editor.NewCharacter("Human");
+
+        await HeadlessApp.Session.Dispatch(async () =>
+        {
+            var window = new GroupPictureWindow(editor, editor.CastFromOpen(), new GroupOptions(), _ => { });
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            // A file still opening when the window closes.
+            var opened = new TaskCompletionSource<Stream>();
+            var files = new List<(string Name, Func<Task<Stream>> Open)> { ("late.yml", () => opened.Task) };
+            var adding = (Task)typeof(GroupPictureWindow).GetMethod("AddAsync", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+                .Invoke(window, [files])!;
+            window.Close();
+            opened.SetResult(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(Character("Late Person", "Human"))));
+            await adding;
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Empty(window.Cast);
+            Assert.Equal(IntPtr.Zero, window.Picture?.Handle ?? IntPtr.Zero);
+            return true;
+        }, ct);
+    }
+
+    [Fact]
     public async Task Added_files_join_the_cast_and_bad_ones_are_named_without_changing_anything()
     {
         var ct = TestContext.Current.CancellationToken;

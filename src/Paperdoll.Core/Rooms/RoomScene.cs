@@ -16,10 +16,26 @@ public sealed record RoomTile(int X, int Y, FloorTile Tile, TilePicture Picture)
 
 /// <summary>
 /// A room's pictures at 32 pixels a tile: what is drawn under the character and what is drawn over
-/// it, and where the top-left corner of the character's square falls in them, in pixels.
+/// it, and where the top-left corner of the character's square falls in them, in pixels. Whoever
+/// holds it disposes it; one that is handed on to outlive its holder goes as a <see cref="Copy"/>.
 /// </summary>
-public sealed record RoomPicture(SKImage Below, SKImage Above, int StandLeft, int StandTop)
+public sealed record RoomPicture(SKImage Below, SKImage Above, int StandLeft, int StandTop) : IDisposable
 {
+    /// <summary>The same pictures, of their own, for a holder that may outlive this one's.</summary>
+    public RoomPicture Copy() => this with { Below = CopyOf(Below), Above = CopyOf(Above) };
+
+    private static SKImage CopyOf(SKImage image)
+    {
+        using var pixels = SKBitmap.FromImage(image);
+        return SKImage.FromBitmap(pixels);
+    }
+
+    public void Dispose()
+    {
+        Below.Dispose();
+        Above.Dispose();
+    }
+
     /// <summary>The light the pictures are lit by; null when they are drawn flat lit.</summary>
     public LightField? Light { get; init; }
 
@@ -76,11 +92,37 @@ public sealed record GroupRoomPicture(SKBitmap Picture, Box Extent, int Zoom);
 /// place in the file), and each picture's credit. The character stands among the entities as a
 /// mob on <see cref="Room.Stand"/>, so <see cref="Paint"/> draws two pictures, under and over it.
 /// </summary>
-public sealed class RoomScene
+/// <remarks>
+/// The scene owns the pictures it decoded itself and disposes them. The loose pictures and the
+/// tiles' pictures it is given are lent: whoever lent them disposes them, only once every scene
+/// drawing them has been disposed. Disposing waits for a drawing under way; drawing after that
+/// throws <see cref="ObjectDisposedException"/>, while what needs no picture (the extent, credits,
+/// light) still answers.
+/// </remarks>
+public sealed class RoomScene : IDisposable
 {
     private readonly IReadOnlyDictionary<string, SKImage> _images;
+    // The images decoded here, which this scene disposes.
+    private readonly IReadOnlyList<SKImage> _owned;
+    // Held while drawing and while disposing, so the pictures never go mid-drawing.
+    private readonly Lock _drawing = new();
 
-    private RoomScene(IReadOnlyDictionary<string, SKImage> images) => _images = images;
+    private RoomScene(IReadOnlyDictionary<string, SKImage> images, IReadOnlyList<SKImage> owned) => (_images, _owned) = (images, owned);
+
+    /// <summary>Whether the scene has let go of its pictures and can no longer be drawn.</summary>
+    public bool IsDisposed { get; private set; }
+
+    public void Dispose()
+    {
+        lock (_drawing)
+        {
+            if (IsDisposed)
+                return;
+            IsDisposed = true;
+            foreach (var image in _owned)
+                image.Dispose();
+        }
+    }
 
     /// <summary>The fork commit the pictures were read from.</summary>
     public required string Commit { get; init; }
@@ -106,14 +148,15 @@ public sealed class RoomScene
     /// <summary>
     /// Puts the plan's pictures together. <paramref name="rsiFile"/> gives an RSI file's bytes (null
     /// when the fork lacks it), <paramref name="picture"/> a loose picture with its credit, and
-    /// <paramref name="tile"/> a tile prototype's picture. A file that is missing or cannot be read
-    /// leaves out what draws from it.
+    /// <paramref name="tile"/> a tile prototype's picture; those two are lent, never disposed by
+    /// the scene. A file that is missing or cannot be read leaves out what draws from it.
     /// </summary>
     public static RoomScene Build(RoomPlan plan, string commit, Func<string, byte[]?> rsiFile,
         Func<string, (SKImage? Image, CreditLine Credit)?> picture, Func<string, TilePicture> tile)
     {
         var metas = new Dictionary<string, RsiMeta?>(StringComparer.Ordinal);
         var images = new Dictionary<string, SKImage>(StringComparer.Ordinal);
+        var owned = new List<SKImage>();
         var credits = new Dictionary<string, CreditLine>(StringComparer.Ordinal);
 
         RsiMeta? Meta(string rsi)
@@ -150,7 +193,11 @@ public sealed class RoomScene
                     credits[path] = found.Credit;
             }
             else
+            {
                 image = Decode(rsiFile(path));
+                if (image != null)
+                    owned.Add(image);
+            }
             if (image == null)
                 return null;
             images[path] = image;
@@ -190,7 +237,7 @@ public sealed class RoomScene
             });
         }
 
-        var scene = new RoomScene(images)
+        var scene = new RoomScene(images, owned)
         {
             Commit = commit,
             Room = plan.Room,
@@ -309,6 +356,15 @@ public sealed class RoomScene
     /// </summary>
     public RoomPicture Paint(SKColor plate, bool lit = false)
     {
+        lock (_drawing)
+        {
+            ObjectDisposedException.ThrowIf(IsDisposed, this);
+            return PaintNow(plate, lit);
+        }
+    }
+
+    private RoomPicture PaintNow(SKColor plate, bool lit)
+    {
         var light = lit ? Light : null;
         var extent = Extent();
         var width = (int)(extent.MaxX - extent.MinX) * (int)SpriteMath.PixelsPerTile;
@@ -391,6 +447,15 @@ public sealed class RoomScene
     /// each character is lit where it stands, its unshaded layers keeping their colour.
     /// </summary>
     public GroupRoomPicture PaintGroup(SKColor plate, IReadOnlyList<PlacedCharacter> cast, bool lit = false, int zoom = 1)
+    {
+        lock (_drawing)
+        {
+            ObjectDisposedException.ThrowIf(IsDisposed, this);
+            return PaintGroupNow(plate, cast, lit, zoom);
+        }
+    }
+
+    private GroupRoomPicture PaintGroupNow(SKColor plate, IReadOnlyList<PlacedCharacter> cast, bool lit, int zoom)
     {
         var light = lit ? Light : null;
         var extent = GroupExtent(cast);
