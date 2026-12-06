@@ -371,14 +371,13 @@ public partial class MainWindow : Window
     private async void OnMatchServer(object? sender, RoutedEventArgs e)
     {
         if (!_loading)
-            await MatchServerAsync();
+            await ShowForksAsync(ForksTab.Servers);
     }
 
-    /// <summary>Asks which server, loads the fork at the version it runs. True if the fork loaded.</summary>
-    private async Task<bool> MatchServerAsync()
+    /// <summary>Loads the fork a chosen server runs, at the version it runs. True if the fork loaded.</summary>
+    private async Task<bool> MatchServerAsync(ServerChoice choice)
     {
-        CommitTyping();
-        if (_session == null || await new ServersWindow().ShowDialog<ServerChoice?>(this) is not { } choice)
+        if (_session == null)
             return false;
         ForkInfo fork;
         string commit;
@@ -445,15 +444,19 @@ public partial class MainWindow : Window
             await ShowForksAsync();
     }
 
-    private async Task ShowForksAsync()
+    /// <summary>Shows the Forks window on a tab and does what it was closed with. True if a fork loaded.</summary>
+    private async Task<bool> ShowForksAsync(ForksTab tab = ForksTab.Forks)
     {
         if (_session == null)
-            return;
-        var choice = await new ForksWindow(_session, ShowFilesAsync, LauncherFolders, _settings.ShowAdultForks, show =>
+            return false;
+        // A server is matched on the character as it is now.
+        if (tab == ForksTab.Servers)
+            CommitTyping();
+        var result = await new ForksWindow(_session, ShowFilesAsync, LauncherFolders, _settings.ShowAdultForks, show =>
         {
             _settings = _settings with { ShowAdultForks = show };
             SaveSettings();
-        }, PickFolder, SaveSources, ShowTechnicalDetails).ShowDialog<ForkChoice?>(this);
+        }, PickFolder, SaveSources, ShowTechnicalDetails, tab, _settings.MatchedServers).ShowDialog<ForksResult?>(this);
         try
         {
             await RefreshForkBoxAsync();
@@ -462,17 +465,21 @@ public partial class MainWindow : Window
         {
             SetStatus($"Could not list the downloaded forks: {e.Message}");
         }
-        if (choice?.Source is { } source)
-            await LoadFromSourceAsync(choice.Fork, source);
-        else if (choice != null)
-            await LoadForkAsync(choice.Fork, choice.Update);
+        if (result?.Server is { } server)
+            return await MatchServerAsync(server);
+        if (result?.Fork is not { } choice)
+            return false;
+        return choice.Source is { } source
+            ? await LoadFromSourceAsync(choice.Fork, source)
+            : await LoadForkAsync(choice.Fork, choice.Update);
     }
 
     // Loads a fork from a new source, which is kept only if the fork loads from it.
-    private async Task LoadFromSourceAsync(ForkInfo fork, ForkSource source)
+    private async Task<bool> LoadFromSourceAsync(ForkInfo fork, ForkSource source)
     {
-        await LoadAsync(fork, (session, character, progress, ct) => session.PrepareFromSourceAsync(fork, source, character, progress, ct));
+        var loaded = await LoadAsync(fork, (session, character, progress, ct) => session.PrepareFromSourceAsync(fork, source, character, progress, ct));
         SaveSources();
+        return loaded;
     }
 
     /// <summary>Asks for a game folder; the system's folder picker unless replaced.</summary>
@@ -496,7 +503,7 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Asks where forks are to come from, when none has a source yet: Download goes on to the
-    /// Forks window, Game folder to a folder and the fork it holds, SS14 launcher to the forks
+    /// Forks window, Match a server to its second tab, Game folder to a folder and the fork it holds, SS14 launcher to the forks
     /// the launcher holds; the fork chosen then loads. Cancelling the launcher's list asks again.
     /// </summary>
     private async Task ShowFirstRunAsync()
@@ -533,7 +540,7 @@ public partial class MainWindow : Window
             var choice = await new SourceWindow(hasLauncher ? null : "No SS14 launcher was found on this computer.", launcherReady).ShowDialog<SourceChoice?>(this);
             if (choice == SourceChoice.Server)
             {
-                if (!await MatchServerAsync())
+                if (!await ShowForksAsync(ForksTab.Servers))
                     continue;
             }
             else if (choice == SourceChoice.Download)

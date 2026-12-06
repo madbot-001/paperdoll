@@ -11,16 +11,36 @@ namespace Paperdoll.App;
 /// <param name="Source">A new source to read the fork from, given for the fork that is open and for a copy from the SS14 launcher, which is loaded from it.</param>
 public sealed record ForkChoice(ForkInfo Fork, bool Update, ForkSource? Source = null);
 
+/// <summary>A server to match, by the name shown and the address its info page is read from.</summary>
+public sealed record ServerChoice(string Name, string Address);
+
+/// <summary>What the Forks window closed with: a fork to open, update or load from a source, or a server to match; never both.</summary>
+public sealed record ForksResult(ForkChoice? Fork, ServerChoice? Server);
+
+/// <summary>The tabs of the Forks window.</summary>
+public enum ForksTab
+{
+    Forks,
+    Servers,
+}
+
 /// <param name="Source">Where its files come from, as shown: "Download", "Folder" or "Launcher".</param>
 /// <param name="Folder">Its game folder, when it is read from one.</param>
+/// <param name="Matched">The server it was matched to and the version, when the download is still at the version that server runs.</param>
 public sealed record ForkRow(ForkInfo Fork, string Name, string Model, string Editable, string Commit, string Repository, string LastPlayed,
-    string Source = "Download", string? Folder = null)
+    string Source = "Download", string? Folder = null, string? Matched = null)
 {
+    /// <summary>What the Source column shows: "Server" for a download matched to a server, else <see cref="Source"/>, which is what the window acts on.</summary>
+    public string SourceText => Matched != null && Source == "Download" ? "Server" : Source;
+
     /// <summary>Whether it is read from Paperdoll's copy of an SS14 launcher build.</summary>
     public bool FromLauncher => Source == "Launcher";
 }
 
-/// <summary>Lists the known forks; opens, updates or removes them, and sets where each one's files come from.</summary>
+/// <summary>
+/// Lists the known forks; opens, updates or removes them, and sets where each one's files come from. Its second tab
+/// picks a server whose fork and version are then loaded (<c>ForksWindow.Servers.cs</c>).
+/// </summary>
 /// <remarks>The launcher's content.db is read each time the list is filled, for Last played and the builds From launcher... offers.</remarks>
 public partial class ForksWindow : Window
 {
@@ -46,10 +66,13 @@ public partial class ForksWindow : Window
     private readonly Action? _sourcesChanged;
 
     public ForksWindow(EditorSession session, Func<Window, Task>? showFiles = null, IReadOnlyList<string>? launcherFolders = null,
-        bool showAdult = false, Action<bool>? adultChanged = null, Func<Window, Task<string?>>? pickFolder = null, Action? sourcesChanged = null, bool showTechnical = false) : this()
+        bool showAdult = false, Action<bool>? adultChanged = null, Func<Window, Task<string?>>? pickFolder = null, Action? sourcesChanged = null, bool showTechnical = false,
+        ForksTab initialTab = ForksTab.Forks, IReadOnlyDictionary<string, MatchedServer>? matched = null) : this()
     {
         TechnicalColumns.Apply(ForkGrid, showTechnical, "Model", "Repository");
+        TechnicalColumns.Apply(ServerGrid, showTechnical, "Address");
         _session = session;
+        _matched = matched ?? _matched;
         _pickFolder = pickFolder ?? GameFolderChoice.PickAsync;
         _sourcesChanged = sourcesChanged;
         _showFiles = showFiles;
@@ -57,8 +80,14 @@ public partial class ForksWindow : Window
         AdultBox.IsChecked = showAdult;
         _adultChanged = adultChanged;
         Closing += (_, e) => e.Cancel |= _removing;
+        Closed += (_, _) => StopServerWork();
+        Tabs.SelectedItem = initialTab == ForksTab.Servers ? ServersPage : ForksPage;
         Opened += async (_, _) =>
         {
+            _opened = true;
+            // The hub is asked only when its tab is shown.
+            if (Tab == ForksTab.Servers)
+                _ = EnsureHubAsync();
             try
             {
                 await RefreshAsync();
@@ -97,7 +126,8 @@ public partial class ForksWindow : Window
             .Select(s => new ForkRow(s.Status.Fork, s.Status.Fork.Adult ? $"{s.Status.Fork.Name} (18+)" : s.Status.Fork.Name, s.Status.Fork.Model == AppearanceModel.New ? "New" : "Old",
                 s.Status.Editable ? "Yes" : "Not yet", s.Status.Commit is { } commit ? ForkVersions.Short(commit) : "", s.Status.Fork.Repository,
                 played.TryGetValue(s.Status.Fork.Id, out var last) ? last.ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "",
-                s.Kind switch { ForkSourceKind.Folder => "Folder", ForkSourceKind.Launcher => "Launcher", _ => "Download" }, s.Folder))
+                s.Kind switch { ForkSourceKind.Folder => "Folder", ForkSourceKind.Launcher => "Launcher", _ => "Download" }, s.Folder,
+                MatchedTo(s.Status, s.Kind)))
             .ToList();
         var selected = Selected?.Fork.Id;
         ForkGrid.ItemsSource = rows;
@@ -108,12 +138,22 @@ public partial class ForksWindow : Window
         UpdateButtons();
     }
 
+    // The servers Paperdoll matched, by fork, as kept in the settings.
+    private readonly IReadOnlyDictionary<string, MatchedServer> _matched = new Dictionary<string, MatchedServer>();
+
+    // The server a downloaded fork was matched to and its version, while the download is still at the commit that server ran.
+    private string? MatchedTo(ForkStatus status, ForkSourceKind kind) =>
+        kind == ForkSourceKind.Download && status.Commit is { } commit && _matched.TryGetValue(status.Fork.Id, out var server)
+        && string.Equals(server.Commit, commit, StringComparison.OrdinalIgnoreCase)
+            ? $"{server.Name} ({ForkVersions.Short(commit)})" : null;
+
     private async void OnAdultChanged(object? sender, RoutedEventArgs e)
     {
         // Not while the window is being set up: it lists the forks itself once it opens.
         if (!IsVisible)
             return;
         _adultChanged?.Invoke(AdultBox.IsChecked == true);
+        FilterServers();
         try
         {
             await RefreshAsync();
@@ -144,6 +184,7 @@ public partial class ForksWindow : Window
         StatusText.Text = _note?.Text ?? (row == null ? "Pick a fork."
             : row.Folder != null ? $"{row.Fork.Name}: read from {row.Folder}" + problem
             : row.FromLauncher ? $"{row.Fork.Name}: copied from the SS14 launcher in {_session?.SourceOf(row.Fork.Id).Launcher}" + problem
+            : row.Matched != null ? $"Matched to {row.Matched}."
             : $"{row.Fork.Name}: github.com/{row.Fork.Repository}, branch {row.Fork.Branch}");
     }
 
@@ -209,7 +250,7 @@ public partial class ForksWindow : Window
         }
         if (load != null)
         {
-            Close(load);
+            Close(new ForksResult(load, null));
             return;
         }
         if (fork != null)
@@ -228,7 +269,7 @@ public partial class ForksWindow : Window
         if (_session == null)
             return;
         if (await new LauncherBuildsWindow(_builds, Selected?.Fork).ShowDialog<LauncherBuild?>(this) is { } build)
-            Close(new ForkChoice(build.Fork, Update: false, ForkSource.FromLauncher(build.Launcher)));
+            Close(new ForksResult(new ForkChoice(build.Fork, Update: false, ForkSource.FromLauncher(build.Launcher)), null));
     }
 
     private async void OnUseDownload(object? sender, RoutedEventArgs e)
@@ -238,7 +279,7 @@ public partial class ForksWindow : Window
         // The open fork is loaded from its download before the download is kept as its source.
         if (row.Fork.Id == _session.Fork?.Id)
         {
-            Close(new ForkChoice(row.Fork, Update: false, ForkSource.Download));
+            Close(new ForksResult(new ForkChoice(row.Fork, Update: false, ForkSource.Download), null));
             return;
         }
         try
@@ -261,7 +302,7 @@ public partial class ForksWindow : Window
     private void OnOpenFork(object? sender, RoutedEventArgs e)
     {
         if (Selected is { } row)
-            Close(new ForkChoice(row.Fork, Update: false));
+            Close(new ForksResult(new ForkChoice(row.Fork, Update: false), null));
     }
 
     // As the Open button, for a fork that can be opened.
@@ -275,7 +316,7 @@ public partial class ForksWindow : Window
     {
         // A launcher copy is updated by copying the launcher's newest build of it again.
         if (Selected is { } row)
-            Close(new ForkChoice(row.Fork, Update: true, row.FromLauncher ? _session?.SourceOf(row.Fork.Id) : null));
+            Close(new ForksResult(new ForkChoice(row.Fork, Update: true, row.FromLauncher ? _session?.SourceOf(row.Fork.Id) : null), null));
     }
 
     private async void OnRemoveFork(object? sender, RoutedEventArgs e)

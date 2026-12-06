@@ -4,45 +4,84 @@
         x:Class="Paperdoll.App.ForksWindow"
         Icon="/Assets/icon.png"
         Title="Forks"
-        Width="840" Height="440" CanResize="True" WindowStartupLocation="CenterOwner">
+        Width="840" Height="520" CanResize="True" WindowStartupLocation="CenterOwner">
   <DockPanel Margin="8">
-    <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Margin="0,0,0,6"
-               Text="Download the forks you want (10 to 30 MB each), or read one from a game folder or the SS14 launcher on this computer; those are never changed. A few forks cannot be edited yet." />
-    <StackPanel DockPanel.Dock="Right" Spacing="5" Margin="8,0,0,0" Width="126">
-      <Button Name="OpenButton" Classes="primary" Content="Open" Click="OnOpenFork" IsDefault="True" HorizontalAlignment="Stretch" />
-      <Button Name="UpdateButton" Content="Update" Click="OnUpdateFork" HorizontalAlignment="Stretch" />
-      <Button Name="RemoveButton" Content="Remove" Click="OnRemoveFork" HorizontalAlignment="Stretch" />
-      <Button Name="FolderButton" Content="From folder..." Click="OnFromFolder" HorizontalAlignment="Stretch" Margin="0,12,0,0"
-              ToolTip.Tip="Read a fork from a copy or git clone of the game on this computer, as it is on disk" />
-      <Button Name="LauncherButton" Content="From launcher..." Click="OnFromLauncher" HorizontalAlignment="Stretch" IsEnabled="False"
-              ToolTip.Tip="Copy a fork the SS14 launcher on this computer has downloaded into Paperdoll's folder, and read it from there" />
-      <Button Name="DownloadButton" Content="Use download" Click="OnUseDownload" HorizontalAlignment="Stretch"
-              ToolTip.Tip="Download this fork again rather than reading it from its game folder or launcher copy; a game folder is left as it is" />
-      <Button Content="Files..." Click="OnFiles" HorizontalAlignment="Stretch" Margin="0,12,0,0"
-              ToolTip.Tip="Where downloads are kept, their size, and cleaning up after updates" />
-      <Button Content="Close" Click="OnClose" IsCancel="True" HorizontalAlignment="Stretch" Margin="0,12,0,0" />
-    </StackPanel>
-    <TextBlock DockPanel.Dock="Bottom" Name="StatusText" Classes="hint" Margin="0,6,0,0" />
-    <CheckBox DockPanel.Dock="Bottom" Name="AdultBox" Content="Show 18+ forks" Margin="0,6,0,0" IsCheckedChanged="OnAdultChanged"
-              ToolTip.Tip="Forks whose servers are listed as 18+. One you have already downloaded is always shown." />
-    <TextBlock DockPanel.Dock="Bottom" Name="LauncherText" Classes="hint" TextWrapping="Wrap" Margin="0,6,0,0" IsVisible="False" />
-    <Border Classes="pane">
-    <DataGrid Name="ForkGrid" IsReadOnly="True" SelectionMode="Single" SelectionChanged="OnSelection" DoubleTapped="OnForkDoubleTapped" x:DataType="app:ForkRow">
-      <DataGrid.Columns>
-        <DataGridTextColumn Header="Fork" Binding="{Binding Name}" Width="185" />
-        <DataGridTextColumn Header="Model" Binding="{Binding Model}" Width="52" />
-        <DataGridTextColumn Header="Editable" Binding="{Binding Editable}" Width="62" />
-        <DataGridTextColumn Header="Source" Binding="{Binding Source}" Width="70" />
-        <DataGridTextColumn Header="Version" Binding="{Binding Commit}" Width="144" />
-        <DataGridTextColumn Binding="{Binding LastPlayed}" Width="80">
-          <DataGridTextColumn.Header>
-            <TextBlock Text="Last played"
-                       ToolTip.Tip="When the SS14 launcher on this computer last ran the fork, read from its files. Nothing is sent anywhere." />
-          </DataGridTextColumn.Header>
-        </DataGridTextColumn>
-        <DataGridTextColumn Header="Repository" Binding="{Binding Repository}" Width="*" />
-      </DataGrid.Columns>
-    </DataGrid>
-    </Border>
+    <CheckBox DockPanel.Dock="Bottom" Name="AdultBox" Content="Show 18+" Margin="0,6,0,0" IsCheckedChanged="OnAdultChanged"
+              ToolTip.Tip="Forks and servers listed as 18+. A fork you have already downloaded is always shown." />
+    <TabControl Name="Tabs" SelectionChanged="OnTabChanged" Padding="0">
+      <TabItem Name="ForksPage" Header="Forks">
+        <DockPanel Margin="0,8,0,0">
+          <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Margin="0,0,0,6"
+                     Text="Download the forks you want (10 to 30 MB each), or read one from a game folder or the SS14 launcher on this computer; those are never changed. A few forks cannot be edited yet." />
+          <StackPanel DockPanel.Dock="Right" Spacing="5" Margin="8,0,0,0" Width="126">
+            <Button Name="OpenButton" Classes="primary" Content="Open" Click="OnOpenFork" IsDefault="True" HorizontalAlignment="Stretch" />
+            <Button Name="UpdateButton" Content="Update" Click="OnUpdateFork" HorizontalAlignment="Stretch" />
+            <Button Name="RemoveButton" Content="Remove" Click="OnRemoveFork" HorizontalAlignment="Stretch" />
+            <Button Name="FolderButton" Content="From folder..." Click="OnFromFolder" HorizontalAlignment="Stretch" Margin="0,12,0,0"
+                    ToolTip.Tip="Read a fork from a copy or git clone of the game on this computer, as it is on disk" />
+            <Button Name="LauncherButton" Content="From launcher..." Click="OnFromLauncher" HorizontalAlignment="Stretch" IsEnabled="False"
+                    ToolTip.Tip="Copy a fork the SS14 launcher on this computer has downloaded into Paperdoll's folder, and read it from there" />
+            <Button Name="DownloadButton" Content="Use download" Click="OnUseDownload" HorizontalAlignment="Stretch"
+                    ToolTip.Tip="Download this fork again rather than reading it from its game folder or launcher copy; a game folder is left as it is" />
+            <Button Content="Files..." Click="OnFiles" HorizontalAlignment="Stretch" Margin="0,12,0,0"
+                    ToolTip.Tip="Where downloads are kept, their size, and cleaning up after updates" />
+            <Button Name="ForksCloseButton" Content="Close" Click="OnClose" IsCancel="True" HorizontalAlignment="Stretch" Margin="0,12,0,0" />
+          </StackPanel>
+          <TextBlock DockPanel.Dock="Bottom" Name="StatusText" Classes="hint" Margin="0,6,0,0" />
+          <TextBlock DockPanel.Dock="Bottom" Name="LauncherText" Classes="hint" TextWrapping="Wrap" Margin="0,6,0,0" IsVisible="False" />
+          <Border Classes="pane">
+            <DataGrid Name="ForkGrid" IsReadOnly="True" SelectionMode="Single" SelectionChanged="OnSelection" DoubleTapped="OnForkDoubleTapped" x:DataType="app:ForkRow">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Fork" Binding="{Binding Name}" Width="185" />
+                <DataGridTextColumn Header="Model" Binding="{Binding Model}" Width="52" />
+                <DataGridTextColumn Header="Editable" Binding="{Binding Editable}" Width="62" />
+                <DataGridTextColumn Header="Source" Binding="{Binding SourceText}" Width="70" />
+                <DataGridTextColumn Header="Version" Binding="{Binding Commit}" Width="144" />
+                <DataGridTextColumn Binding="{Binding LastPlayed}" Width="80">
+                  <DataGridTextColumn.Header>
+                    <TextBlock Text="Last played"
+                               ToolTip.Tip="When the SS14 launcher on this computer last ran the fork, read from its files. Nothing is sent anywhere." />
+                  </DataGridTextColumn.Header>
+                </DataGridTextColumn>
+                <DataGridTextColumn Header="Repository" Binding="{Binding Repository}" Width="*" />
+              </DataGrid.Columns>
+            </DataGrid>
+          </Border>
+        </DockPanel>
+      </TabItem>
+      <TabItem Name="ServersPage" Header="Match a server">
+        <DockPanel Margin="0,8,0,0">
+          <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Margin="0,0,0,6"
+                     Text="Pick the server you play on. Paperdoll reads which fork and version it runs from its public info page and loads exactly that, so the choices match the server." />
+          <StackPanel DockPanel.Dock="Right" Spacing="5" Margin="8,0,0,0" Width="126">
+            <Button Name="MatchButton" Classes="primary" Content="Match" Click="OnMatch" IsEnabled="False" HorizontalAlignment="Stretch" />
+            <Button Name="ServersCloseButton" Content="Close" Click="OnClose" IsCancel="True" HorizontalAlignment="Stretch" Margin="0,12,0,0" />
+          </StackPanel>
+          <TextBlock DockPanel.Dock="Bottom" Name="ServerStatusText" Classes="hint" TextWrapping="Wrap" Margin="0,6,0,0" />
+          <DockPanel DockPanel.Dock="Bottom" Margin="0,6,0,0">
+            <TextBlock DockPanel.Dock="Left" Text="Or an address" Classes="hint" Margin="0,0,8,0" />
+            <Button DockPanel.Dock="Right" Name="CheckButton" Content="Check" Click="OnCheck" Margin="5,0,0,0" IsEnabled="False"
+                    ToolTip.Tip="Ask the server what it runs, again for the one picked in the list" />
+            <TextBox Name="AddressBox" PlaceholderText="ss14://example.org" Classes="mono" KeyDown="OnAddressKey" TextChanged="OnAddressChanged" />
+          </DockPanel>
+          <Border DockPanel.Dock="Bottom" Name="DetailsStrip" Classes="pane" Margin="0,6,0,0" Padding="6,4" MinHeight="58">
+            <StackPanel Spacing="2">
+              <TextBlock Name="RunsText" TextWrapping="Wrap" />
+              <TextBlock Name="CopyText" TextWrapping="Wrap" />
+              <TextBlock Name="DistanceText" Classes="hint" TextWrapping="Wrap" VerticalAlignment="Top" />
+            </StackPanel>
+          </Border>
+          <TextBox DockPanel.Dock="Top" Name="FilterBox" PlaceholderText="Search servers" Margin="0,0,0,4" TextChanged="OnFilterChanged" />
+          <Border Classes="pane">
+            <DataGrid Name="ServerGrid" IsReadOnly="True" SelectionMode="Single" SelectionChanged="OnServerSelection" DoubleTapped="OnServerDoubleTapped" x:DataType="app:ServerRow">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Server" Binding="{Binding Name}" Width="*" />
+                <DataGridTextColumn Header="Address" Binding="{Binding Address}" Width="240" />
+              </DataGrid.Columns>
+            </DataGrid>
+          </Border>
+        </DockPanel>
+      </TabItem>
+    </TabControl>
   </DockPanel>
 </Window>

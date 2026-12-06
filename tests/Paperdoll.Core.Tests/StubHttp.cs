@@ -15,13 +15,26 @@ public sealed class StubHttp(Func<HttpRequestMessage, HttpResponseMessage?> answ
     public static HttpResponseMessage Json(string text, HttpStatusCode status = HttpStatusCode.OK) =>
         new(status) { Content = new StringContent(text, Encoding.UTF8, "application/json") };
 
+    /// <summary>How many requests were cancelled while held.</summary>
+    public int Cancelled => Volatile.Read(ref _cancelled);
+
+    private int _cancelled;
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         lock (Requests)
             Requests.Add(request.RequestUri!);
-        if (Hold is { } hold)
-            await hold.Task.WaitAsync(cancellationToken);
-        cancellationToken.ThrowIfCancellationRequested();
+        try
+        {
+            if (Hold is { } hold)
+                await hold.Task.WaitAsync(cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+        catch (OperationCanceledException)
+        {
+            Interlocked.Increment(ref _cancelled);
+            throw;
+        }
         return answer(request) ?? new HttpResponseMessage(HttpStatusCode.NotFound);
     }
 }

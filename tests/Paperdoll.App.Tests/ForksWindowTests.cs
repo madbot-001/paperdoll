@@ -318,7 +318,7 @@ public sealed class ForksWindowTests : IDisposable
             var owner = new Window();
             owner.Show();
             var window = new ForksWindow(editor, pickFolder: _ => Task.FromResult<string?>(clone), sourcesChanged: () => saves++) { Width = 800, Height = 440 };
-            var shown = window.ShowDialog<ForkChoice?>(owner);
+            var shown = window.ShowDialog<ForksResult?>(owner);
             DemoRoomTests.WaitFor(() => NameScopeExtensions.Find<DataGrid>(window, "ForkGrid")!.ItemsSource != null);
             Click(window, "FolderButton");
             DemoRoomTests.WaitFor(() => shown.IsCompleted);
@@ -326,7 +326,7 @@ public sealed class ForksWindowTests : IDisposable
             return await shown;
         }, ct);
 
-        Assert.Equal(new ForkChoice(upstream, false, ForkSource.FromFolder(clone)), choice);
+        Assert.Equal(new ForksResult(new ForkChoice(upstream, false, ForkSource.FromFolder(clone)), null), choice);
         // Not yet: only once it has loaded from there.
         Assert.Equal(ForkSource.Download, editor.SourceOf("upstream"));
         Assert.Equal(0, saves);
@@ -386,7 +386,7 @@ public sealed class ForksWindowTests : IDisposable
             var owner = new Window();
             owner.Show();
             var window = new ForksWindow(editor, launcherFolders: [launcher.Folder]) { Width = 800, Height = 440 };
-            var shown = window.ShowDialog<ForkChoice?>(owner);
+            var shown = window.ShowDialog<ForksResult?>(owner);
             DemoRoomTests.WaitFor(() => NameScopeExtensions.Find<Button>(window, "LauncherButton")!.IsEnabled);
             Click(window, "LauncherButton");
             DemoRoomTests.WaitFor(() => window.OwnedWindows.OfType<LauncherBuildsWindow>().Any());
@@ -403,7 +403,7 @@ public sealed class ForksWindowTests : IDisposable
         var row = Assert.Single(rows);
         Assert.Equal(("Wizard's Den (upstream)", "01234567 (launcher)", Day(11, 2)), (row.Name, row.Version, row.LastPlayed));
         Assert.Equal("Also in the launcher, not editable yet: RMC-14.", note);
-        Assert.Equal(new ForkChoice(upstream, false, ForkSource.FromLauncher(launcher.Folder)), choice);
+        Assert.Equal(new ForksResult(new ForkChoice(upstream, false, ForkSource.FromLauncher(launcher.Folder)), null), choice);
         // Nothing is copied until the main window loads it.
         Assert.Equal(ForkSource.Download, editor.SourceOf("upstream"));
         Assert.False(Directory.Exists(Copies));
@@ -425,7 +425,7 @@ public sealed class ForksWindowTests : IDisposable
             var owner = new Window();
             owner.Show();
             var window = new ForksWindow(editor) { Width = 800, Height = 440 };
-            var shown = window.ShowDialog<ForkChoice?>(owner);
+            var shown = window.ShowDialog<ForksResult?>(owner);
             DemoRoomTests.WaitFor(() => NameScopeExtensions.Find<DataGrid>(window, "ForkGrid")!.ItemsSource != null);
             Assert.Equal(("Launcher", "01234567 (launcher)"), (Row(window, "upstream").Source, Row(window, "upstream").Commit));
             NameScopeExtensions.Find<DataGrid>(window, "ForkGrid")!.SelectedItem = Row(window, "upstream");
@@ -436,7 +436,7 @@ public sealed class ForksWindowTests : IDisposable
             owner.Close();
             return await shown;
         }, ct);
-        Assert.Equal(new ForkChoice(upstream, true, ForkSource.FromLauncher(launcher.Folder)), update);
+        Assert.Equal(new ForksResult(new ForkChoice(upstream, true, ForkSource.FromLauncher(launcher.Folder)), null), update);
 
         await HeadlessApp.Session.Dispatch(() =>
         {
