@@ -1013,7 +1013,8 @@ public sealed partial class EditorSession : IAsyncDisposable
         var counted = old != null ? byLayer.Values.Sum(l => l.Count) : list.Count;
         if (limit == 1 && counted == 1)
         {
-            foreach (var markingsOnLayer in byLayer.Values)
+            // Only the old model's layers share the one marking; on the new model another layer's markings stay.
+            foreach (var markingsOnLayer in old != null ? byLayer.Values.ToList() : [list])
                 markingsOnLayer.Clear();
         }
         else if (limit is { } max && counted >= max)

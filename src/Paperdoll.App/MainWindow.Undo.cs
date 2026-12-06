@@ -52,6 +52,8 @@ public partial class MainWindow
             UpdateUndoState();
             return;
         }
+        // The undo drops the trial species; leaving the picker keeps the preview from putting it back.
+        _picking = false;
         MarkChanged();
         RefreshAll();
         SetStatus(redo ? "Did the change again." : "Took back the last change.");

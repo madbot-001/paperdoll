@@ -426,8 +426,9 @@ public partial class MainWindow
             return;
         }
         // One-marking layers swap instead of refusing, like the lobby picker.
+        // The marking swapped out is the one on this layer, unless the organ's layers share the limit.
         var replacedEntry = limit == 1 && counted == 1
-            ? session.Look.Markings[row.OrganCategory].Values.SelectMany(l => l).First()
+            ? session.SharesLimit(organ) ? session.Look.Markings[row.OrganCategory].Values.SelectMany(l => l).FirstOrDefault() : applied.FirstOrDefault()
             : null;
         var replaced = replacedEntry != null ? session.MarkingName(replacedEntry.Id) : null;
         _selected = new Node(NodeKind.Marking, row.OrganCategory, row.LayerKey, replaced != null ? 0 : applied.Count);

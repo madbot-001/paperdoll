@@ -771,4 +771,57 @@ public class MarkingsAndSpeciesGridTests
         Assert.Equal(1, Steps(editor));
         return Task.CompletedTask;
     });
+
+    private static void Choose(MainWindow window, string item)
+    {
+        Find<MenuItem>(window, item).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    [Fact]
+    public Task Undo_while_choosing_a_species_leaves_the_choice_and_keeps_the_undone_character() => OnP((window, editor) =>
+    {
+        editor.AddMarking("Head", "Hair", "HairA");
+        window.ShowTab(Appearance);
+        window.ShowSpeciesPicker();
+        Settle(window);
+        ClickButton(Tile(window, "SpeciesTiles", "Lizard"));
+        Assert.Equal("Lizard", editor.TrialSpecies);
+
+        Choose(window, "UndoItem");
+
+        Assert.False(window.PickingSpecies);
+        Assert.Null(editor.TrialSpecies);
+        Assert.Equal("Human", editor.Look!.Species);
+        Assert.Empty(editor.Look.Markings["Head"].GetValueOrDefault("Hair") ?? []);
+
+        // Redo does the same.
+        window.ShowSpeciesPicker();
+        Settle(window);
+        ClickButton(Tile(window, "SpeciesTiles", "Lizard"));
+        Assert.Equal("Lizard", editor.TrialSpecies);
+        Choose(window, "RedoItem");
+        Assert.False(window.PickingSpecies);
+        Assert.Null(editor.TrialSpecies);
+        Assert.Equal("HairA", editor.Look.Markings["Head"]["Hair"][0].Id);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task Swapping_hair_names_the_hair_it_replaces_not_a_marking_on_another_layer_of_the_head() => OnP((window, editor) =>
+    {
+        // Worn first, so it comes first among the head's layers.
+        editor.AddMarking("Head", "Head", "HeadMark");
+        editor.AddMarking("Head", "Hair", "HairA");
+        window.ShowPart("Head/Hair", "Markings");
+
+        ClickButton(Tile(window, "MarkingTiles", "Head/Hair/HairB"));
+
+        Assert.Equal(["HairB"], editor.Look!.Markings["Head"]["Hair"].Select(e => e.Id));
+        Assert.Equal(["HeadMark"], editor.Look.Markings["Head"]["Head"].Select(e => e.Id));
+        var status = Find<TextBlock>(window, "StatusText").Text;
+        Assert.Contains("Replaced HairA with HairB", status);
+        Assert.DoesNotContain("HeadMark", status);
+        return Task.CompletedTask;
+    });
 }
