@@ -17,9 +17,14 @@ choices match that fork. Wisden and Delta-V get the most attention, then upstrea
 a Server loads the exact version a server runs, read from its public info page, since servers
 often lag behind a fork's newest code.
 
+Markings and species are shown as pictures to pick from (or as a table), Edit > Undo takes back
+any change, and View > Technical details shows the ids, files and sprite paths behind each choice
+for those who want them.
+
 The preview can stand the character in a small lit room for its job, and the Wardrobe tab tries
 on any of the fork's clothing without changing the character. Picture... makes a picture of the
-character to save or copy.
+character to save or copy, and File > Group Picture... lines up several characters' files side by
+side, or stands them together in a demo room, without changing any of the files.
 
 Paperdoll only downloads game data. Your characters stay on your computer: nothing is uploaded or
 shared, and it never reads other players' characters.
