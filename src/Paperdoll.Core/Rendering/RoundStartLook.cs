@@ -157,6 +157,7 @@ public static class RoundStartLook
             if (PrototypeYaml.Scalar(icon, "sprite") is { Length: > 0 } rsi)
                 first.Rsi = Characters.CharacterCatalog.TexturePath(rsi);
             first.State = state;
+            first.Texture = null;
         }
         else if (PrototypeYaml.Scalar(sign, "icon") is { Length: > 0 } texture)
         {
@@ -165,6 +166,7 @@ public static class RoundStartLook
         }
         else
             return;
+        first.Visible = true;
         first.Shader = "unshaded";
     }
 

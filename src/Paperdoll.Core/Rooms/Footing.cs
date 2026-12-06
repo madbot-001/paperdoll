@@ -71,7 +71,7 @@ internal static class Footing
             // Fixture.hard defaults to true.
             if (!PrototypeYaml.Bool(fixture, "hard", true))
                 continue;
-            var layer = PrototypeYaml.Strings(fixture, "layer").Sum(name => Groups.GetValueOrDefault(name));
+            var layer = PrototypeYaml.Strings(fixture, "layer").Aggregate(0, (mask, name) => mask | Groups.GetValueOrDefault(name));
             if ((layer & MobMask) != 0 && CoversMiddle(PrototypeYaml.Mapping(fixture, "shape")))
                 return true;
         }

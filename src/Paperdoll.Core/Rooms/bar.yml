@@ -171,7 +171,7 @@ entities:
 
 # The stage with the piano, the jukebox and the cigarette machine.
 - { proto: PianoInstrument, pos: "2.5,9.5", rot: 180 }
-- { proto: Stool, pos: "2.5,8.5" }
+- { proto: Stool, pos: "2.5,8.5", rot: 180 }
 - { proto: Railing, pos: "1.5,7.5", rot: 180 }
 - { proto: Railing, pos: "2.5,7.5", rot: 180 }
 - { proto: PaintingNightHawks, pos: "2.5,10.5" }
@@ -209,8 +209,8 @@ entities:
 - { proto: PottedPlant12, pos: "4.5,2.5" }
 
 # On the walls: alarms, the extinguisher, a screen, the APC and an intercom; a sensor, a camera and an emergency light.
-- { proto: AirAlarm, pos: "8.5,1.5" }
-- { proto: FireAlarm, pos: "9.5,1.5" }
+- { proto: AirAlarm, pos: "8.5,1.5", rot: 180 }
+- { proto: FireAlarm, pos: "9.5,1.5", rot: 180 }
 - { proto: ExtinguisherCabinetFilled, pos: "5.5,8.5", rot: -90 }
 - { proto: Screen, pos: "4.5,10.5", rot: 0 }
 - { proto: APCBasic, pos: "13.5,10.5", rot: 0 }
@@ -226,7 +226,7 @@ entities:
 - { proto: PoweredSmallLight, pos: "1.5,6.5", rot: 90 }
 - { proto: PoweredSmallLight, pos: "1.5,3.5", rot: 90 }
 - { proto: PoweredSmallLight, pos: "13.5,5.5", rot: -90 }
-- { proto: Poweredlight, pos: "2.5,2.5", rot: 180 }
+- { proto: Poweredlight, pos: "1.5,2.5", rot: 180 }
 - { proto: Poweredlight, pos: "13.5,2.5", rot: 180 }
 - { proto: Poweredlight, pos: "1.5,0.5" }
 - { proto: Poweredlight, pos: "13.5,0.5" }

@@ -532,17 +532,27 @@ public class RoomDrawingTests
                 shape: !type:PolygonShape
                   vertices: [ "-0.3,-0.3", "0.3,-0.3", "0.3,0.3", "-0.3,0.3" ]
                 layer: [ Impassable ]
+        - type: entity
+          id: OverlappingLayer
+          components:
+          - type: Fixtures
+            fixtures:
+              fix1:
+                shape: !type:PhysShapeAabb
+                  bounds: "-0.4,-0.4,0.4,0.4"
+                layer: [ MobLayer, Opaque ]
         """;
 
     [Fact]
     public void A_character_may_stand_on_seats_carpets_lamps_and_floor_but_not_in_walls_windows_doors_or_solid_furniture()
     {
-        var names = new[] { "Wall", "Window", "Airlock", "Windoor", "OpenDoor", "Counter", "Vending", "Piano", "Stool", "Carpet", "Lamp", "Railing", "Ghostly", "Pillar", "NotInThisFork" };
+        var names = new[] { "Wall", "Window", "Airlock", "Windoor", "OpenDoor", "Counter", "Vending", "Piano", "Stool", "Carpet", "Lamp", "Railing", "Ghostly", "Pillar", "OverlappingLayer", "NotInThisFork" };
         var plan = RoomPlan.Make(Floor(names.Length + 1, 1, string.Concat(names.Select((n, i) => $"- {{ proto: {n}, pos: \"{i}.5,0.5\", rot: {i * 90} }}\n"))),
             PrototypeIndex.Load([new PrototypeSource("solids.yml", Encoding.UTF8.GetBytes(Solids))]));
 
         // A closed door fills its doorway however thin its frame; a railing along one edge, a lamp, a
-        // fixture that is not hard and a carpet that collides with nothing leave the square free.
+        // fixture that is not hard, overlapping non-blocking layers and a carpet that collides with
+        // nothing leave the square free.
         Assert.Equal(["Wall", "Window", "Airlock", "Windoor", "Counter", "Vending", "Piano", "Pillar"],
             names.Where((_, i) => plan.Blocked.Contains((i, 0))));
     }
