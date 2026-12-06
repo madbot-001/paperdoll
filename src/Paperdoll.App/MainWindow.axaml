@@ -124,9 +124,9 @@
                   <ComboBoxItem Content="Demo room" />
                 </ComboBox>
               </StackPanel>
-              <!-- Only the demo room has a room to choose and lamps to light. -->
+              <!-- Only the demo room has lamps to light, and a room to choose when there is more than one. -->
               <StackPanel Name="DemoRoomControls" Orientation="Horizontal" Spacing="4" IsVisible="False">
-                <TextBlock Classes="hint" Text="Room" VerticalAlignment="Center" />
+                <TextBlock Name="RoomLabel" Classes="hint" Text="Room" VerticalAlignment="Center" />
                 <ComboBox Name="RoomBox" Width="110" MinHeight="18" Height="18" Padding="4,0" FontSize="11" IsEnabled="False"
                           SelectionChanged="OnRoomChosen" ToolTip.Tip="The demo room to show: the one for the previewed job, or one room whatever the job" />
                 <CheckBox Name="LightingBox" Content="Lighting" IsChecked="True" FontSize="11" MinHeight="18" IsEnabled="False"

@@ -56,7 +56,7 @@
                     ToolTip.Tip="How many characters stand in a row before the next row begins" />
         </Grid>
         <Grid Name="RoomPanel" ColumnDefinitions="64,*" RowDefinitions="Auto,Auto,Auto,Auto" Margin="0,2,0,0" IsVisible="False">
-          <TextBlock Classes="hint" Text="Room" VerticalAlignment="Center" />
+          <TextBlock Name="RoomLabel" Classes="hint" Text="Room" VerticalAlignment="Center" />
           <ComboBox Name="RoomBox" Grid.Column="1" HorizontalAlignment="Stretch" SelectionChanged="OnSelectionChanged" />
           <TextBlock Grid.Row="1" Classes="hint" Text="Shown" VerticalAlignment="Center" />
           <ComboBox Name="RoomShownBox" Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch" Margin="0,3,0,0" SelectionChanged="OnSelectionChanged" />

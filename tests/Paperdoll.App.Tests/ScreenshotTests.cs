@@ -91,6 +91,13 @@ public class ScreenshotTests
                 Avalonia.Controls.ControlExtensions.FindControl<Avalonia.Controls.ComboBox>(window, "FloorBox")!.SelectedIndex = DemoRoomTests.RoomItem;
                 var shown = typeof(MainWindow).GetField("_roomShown", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
                 DemoRoomTests.WaitFor(() => shown.GetValue(window) != null);
+                // PAPERDOLL_SCREENSHOT_LIGHT=0 draws the room evenly lit.
+                if (Environment.GetEnvironmentVariable("PAPERDOLL_SCREENSHOT_LIGHT") == "0")
+                {
+                    Avalonia.Controls.ControlExtensions.FindControl<Avalonia.Controls.CheckBox>(window, "LightingBox")!.IsChecked = false;
+                    Dispatcher.UIThread.RunJobs();
+                    DemoRoomTests.WaitFor(() => shown.GetValue(window) != null);
+                }
             }
             AvaloniaHeadlessPlatform.ForceRenderTimerTick();
             Dispatcher.UIThread.RunJobs();

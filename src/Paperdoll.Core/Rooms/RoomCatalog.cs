@@ -6,15 +6,16 @@ namespace Paperdoll.Core.Rooms;
 
 /// <summary>
 /// The demo rooms: those built into Paperdoll, each replaced by a file of the same name in the
-/// user's rooms folder when there is one, so rooms can be edited. A user file that cannot be read
-/// is noted in <see cref="Problems"/> and the built-in room is used.
+/// user's rooms folder when there is one, so rooms can be edited, and any other room files in
+/// that folder. A user file that cannot be read is noted in <see cref="Problems"/>; one replacing
+/// a built-in room leaves the built-in room in its place.
 /// </summary>
 public sealed class RoomCatalog
 {
     private const string ResourcePrefix = "Paperdoll.Core.Rooms.";
 
     /// <summary>The room for a job no room names, by its own id or its department.</summary>
-    public const string FallbackRoom = "hallway";
+    public const string FallbackRoom = "bar";
 
     public RoomCatalog(IReadOnlyDictionary<string, Room> rooms, IReadOnlyList<string> problems)
     {
@@ -28,15 +29,17 @@ public sealed class RoomCatalog
     /// <summary>Why a user's room file was not used, one line each.</summary>
     public IReadOnlyList<string> Problems { get; }
 
-    /// <summary>Reads the built-in rooms and the user's replacements from <paramref name="userFolder"/>, if it exists.</summary>
+    /// <summary>Reads the built-in rooms, then the user's replacements and other rooms from <paramref name="userFolder"/>, if it exists.</summary>
     public static RoomCatalog Load(string? userFolder)
     {
         var assembly = typeof(RoomCatalog).Assembly;
         var rooms = new Dictionary<string, Room>(StringComparer.Ordinal);
         var problems = new List<string>();
+        var read = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var resource in assembly.GetManifestResourceNames().Where(n => n.StartsWith(ResourcePrefix, StringComparison.Ordinal) && n.EndsWith(".yml", StringComparison.Ordinal)).Order(StringComparer.Ordinal))
         {
             var fileName = resource[ResourcePrefix.Length..];
+            read.Add(fileName);
             using var reader = new StreamReader(assembly.GetManifestResourceStream(resource)!);
             var builtIn = Room.TryParse(reader.ReadToEnd(), out var builtInProblem)
                 ?? throw new InvalidDataException($"The built-in room {fileName} cannot be read: {builtInProblem}");
@@ -61,6 +64,32 @@ public sealed class RoomCatalog
             {
                 problems.Add($"{problem} The built-in {fileName} is used.");
                 return builtIn;
+            }
+        }
+
+        // The user's other room files, by name; one with a built-in room's id takes its place.
+        List<string> extras = [];
+        try
+        {
+            if (userFolder != null && Directory.Exists(userFolder))
+                extras = Directory.EnumerateFiles(userFolder, "*.yml").Where(f => !read.Contains(Path.GetFileName(f))).Order(StringComparer.OrdinalIgnoreCase).ToList();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            problems.Add($"{userFolder} could not be listed: {e.Message}");
+        }
+        foreach (var file in extras)
+        {
+            try
+            {
+                if (Room.TryParse(File.ReadAllText(file), out var problem) is { } extra)
+                    rooms[extra.Id] = extra;
+                else
+                    problems.Add($"{file} could not be read: {problem}. It is not offered.");
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                problems.Add($"{file} could not be opened: {e.Message} It is not offered.");
             }
         }
         return new RoomCatalog(rooms, problems);

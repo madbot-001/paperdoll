@@ -1,10 +1,7 @@
-# The demo room for the bartender and the service jobs no other room suits: a small bar. To change
-# it, copy this file into a "rooms" folder in Paperdoll's own folder and edit the copy; if the copy
-# cannot be read, Messages says why and this one is used. The other rooms are written the same way.
-#
-# A job gets the room that names it in jobs; else the room that names one of its departments (the
-# heaviest department first, as the game sorts them); else the room that names it in
-# jobsIfNoDepartment; else the hallway.
+# Paperdoll's demo room: a station bar sized for solo previews and group pictures. To change it,
+# copy this file into a "rooms" folder in Paperdoll's own folder and edit the copy; you can also
+# drop extra .yml room files into that folder to add more rooms. If a user file cannot be read,
+# Messages says why and the built-in bar is used.
 #
 # stand is the tile the character stands on, "x,y" with 0,0 the south-west tile. Tiles are rows
 # from north to south, each character a tile prototype from the legend (a space or "." for none).
@@ -14,95 +11,233 @@
 # 32 by 32 tiles, with at most 1024 entities and 1024 decals, none more than 2 tiles outside it.
 id: bar
 name: Bar
-departments: [ Service ]
-jobs: [ Bartender ]
-# Upstream's Service jobs, less those with a room of their own (the chef, janitor, lawyer and head of
-# personnel), for forks that put them in no department with a room, such as Civilian with the Passenger.
-jobsIfNoDepartment: [ Botanist, Chaplain, Clown, Librarian, Mime, Musician, Reporter, ServiceWorker, TramDriver ]
-stand: "4,3"
+stand: "9,5"
 legend:
   p: Plating
   b: FloorBar
   w: FloorWood
   s: FloorSteel
 tiles:
-- "ppppppppp"
-- "pbbbbbbbp"
-- "pbbbbbbbp"
-- "pwwwwwwwp"
-- "pwwwwwwwp"
-- "pwwwwwwwp"
-- "ppppppppp"
-- "sssssssss"
+- "ppppppppppppppp"
+- "pwwwwpbbbbbbbbp"
+- "pwwwwpbbbbbbbbp"
+- "pwwwwpbbbbbbbbp"
+- "pwwwwwwwwwwwwwp"
+- "pwwwwwwwwwwwwwp"
+- "pwwwwwwwwwwwwwp"
+- "pwwwwwwwwwwwwwp"
+- "pwwwwwwwwwwwwwp"
+- "ppppppppppppppp"
+- "sssssssssssssss"
 entities:
-# Walls all round, a window either side of the door to the corridor south.
+# Walls all round: the north wall with the bartender's locked back door, and the west and east walls.
+- { proto: WallSolid, pos: "0.5,10.5" }
+- { proto: WallSolid, pos: "1.5,10.5" }
+- { proto: WallSolid, pos: "2.5,10.5" }
+- { proto: WallSolid, pos: "3.5,10.5" }
+- { proto: WallSolid, pos: "4.5,10.5" }
+- { proto: WallSolid, pos: "5.5,10.5" }
+- { proto: WallSolid, pos: "6.5,10.5" }
+- { proto: WallSolid, pos: "7.5,10.5" }
+- { proto: WallSolid, pos: "8.5,10.5" }
+- { proto: WallSolid, pos: "9.5,10.5" }
+- { proto: WallSolid, pos: "10.5,10.5" }
+- { proto: WallSolid, pos: "11.5,10.5" }
+- { proto: AirlockBarLocked, pos: "12.5,10.5" }
+- { proto: WallSolid, pos: "13.5,10.5" }
+- { proto: WallSolid, pos: "14.5,10.5" }
+
+- { proto: WallSolid, pos: "0.5,9.5" }
+- { proto: WallSolid, pos: "0.5,8.5" }
 - { proto: WallSolid, pos: "0.5,7.5" }
-- { proto: WallSolid, pos: "1.5,7.5" }
-- { proto: WallSolid, pos: "2.5,7.5" }
-- { proto: WallSolid, pos: "3.5,7.5" }
-- { proto: WallSolid, pos: "4.5,7.5" }
-- { proto: WallSolid, pos: "5.5,7.5" }
-- { proto: WallSolid, pos: "6.5,7.5" }
-- { proto: WallSolid, pos: "7.5,7.5" }
-- { proto: WallSolid, pos: "8.5,7.5" }
 - { proto: WallSolid, pos: "0.5,6.5" }
 - { proto: WallSolid, pos: "0.5,5.5" }
 - { proto: WallSolid, pos: "0.5,4.5" }
 - { proto: WallSolid, pos: "0.5,3.5" }
 - { proto: WallSolid, pos: "0.5,2.5" }
 - { proto: WallSolid, pos: "0.5,1.5" }
-- { proto: WallSolid, pos: "8.5,6.5" }
-- { proto: WallSolid, pos: "8.5,5.5" }
-- { proto: WallSolid, pos: "8.5,4.5" }
-- { proto: WallSolid, pos: "8.5,3.5" }
-- { proto: WallSolid, pos: "8.5,2.5" }
-- { proto: WallSolid, pos: "8.5,1.5" }
+
+- { proto: WallSolid, pos: "14.5,9.5" }
+- { proto: WallSolid, pos: "14.5,8.5" }
+- { proto: WallSolid, pos: "14.5,7.5" }
+- { proto: WallSolid, pos: "14.5,6.5" }
+- { proto: WallSolid, pos: "14.5,5.5" }
+- { proto: WallSolid, pos: "14.5,4.5" }
+- { proto: WallSolid, pos: "14.5,3.5" }
+- { proto: WallSolid, pos: "14.5,2.5" }
+- { proto: WallSolid, pos: "14.5,1.5" }
+
+# A short wall between the stage and the back of the bar.
+- { proto: WallSolid, pos: "5.5,9.5" }
+- { proto: WallSolid, pos: "5.5,8.5" }
+- { proto: WallSolid, pos: "5.5,7.5" }
+
+# The south wall to the corridor: a double glass door between windows.
 - { proto: WallSolid, pos: "1.5,1.5" }
-- { proto: WallSolid, pos: "3.5,1.5" }
-- { proto: WallSolid, pos: "5.5,1.5" }
-- { proto: WallSolid, pos: "7.5,1.5" }
 - { proto: Grille, pos: "2.5,1.5" }
-- { proto: Window, pos: "2.5,1.5" }
-- { proto: Grille, pos: "6.5,1.5" }
-- { proto: Window, pos: "6.5,1.5" }
-- { proto: AirlockGlass, pos: "4.5,1.5" }
-# The bar counter, open at the east end, with the dispensers on it.
-- { proto: TableCounterWood, pos: "1.5,5.5" }
-- { proto: TableCounterWood, pos: "2.5,5.5" }
-- { proto: TableCounterWood, pos: "3.5,5.5" }
-- { proto: TableCounterWood, pos: "4.5,5.5" }
-- { proto: TableCounterWood, pos: "5.5,5.5" }
-- { proto: TableCounterWood, pos: "6.5,5.5" }
-- { proto: BoozeDispenser, pos: "2.5,5.5" }
-- { proto: SodaDispenser, pos: "5.5,5.5" }
-- { proto: DrinkGlass, pos: "3.35,5.6" }
-- { proto: DrinkGlass, pos: "3.7,5.55" }
-- { proto: DrinkVodkaBottleFull, pos: "4.6,5.7" }
-- { proto: StoolBar, pos: "2.5,4.5" }
-- { proto: StoolBar, pos: "4.5,4.5" }
-- { proto: StoolBar, pos: "6.5,4.5" }
-# Behind the bar: the Booze-O-Mat and a shelf on the wall.
-- { proto: VendingMachineBooze, pos: "1.5,6.5" }
-- { proto: ShelfBar, pos: "4.5,7.5" }
-# A table for two, a plant, and the jukebox in the corner.
-- { proto: TableWood, pos: "6.5,2.5" }
-- { proto: ChairWood, pos: "5.5,2.5", rot: 90 }
-- { proto: ChairWood, pos: "7.5,2.5", rot: -90 }
-- { proto: Ashtray, pos: "6.5,2.6" }
-- { proto: PottedPlant10, pos: "1.5,4.5" }
-- { proto: Jukebox, pos: "1.5,2.5" }
-# Lights: tubes on the north wall, small bulbs on the west and east walls.
-- { proto: Poweredlight, pos: "2.5,6.5" }
-- { proto: Poweredlight, pos: "6.5,6.5" }
+- { proto: ReinforcedWindow, pos: "2.5,1.5" }
+- { proto: Grille, pos: "3.5,1.5" }
+- { proto: ReinforcedWindow, pos: "3.5,1.5" }
+- { proto: Grille, pos: "4.5,1.5" }
+- { proto: ReinforcedWindow, pos: "4.5,1.5" }
+- { proto: WallSolid, pos: "5.5,1.5" }
+- { proto: AirlockGlass, pos: "6.5,1.5" }
+- { proto: AirlockGlass, pos: "7.5,1.5" }
+- { proto: WallSolid, pos: "8.5,1.5" }
+- { proto: WallSolid, pos: "9.5,1.5" }
+- { proto: Grille, pos: "10.5,1.5" }
+- { proto: ReinforcedWindow, pos: "10.5,1.5" }
+- { proto: Grille, pos: "11.5,1.5" }
+- { proto: ReinforcedWindow, pos: "11.5,1.5" }
+- { proto: Grille, pos: "12.5,1.5" }
+- { proto: ReinforcedWindow, pos: "12.5,1.5" }
+- { proto: WallSolid, pos: "13.5,1.5" }
+
+# The bar sign beside the door.
+- { proto: SignBar, pos: "5.5,1.5" }
+
+# Carpets: the stage in the north-west, the booth in the south-west, the games table in the south-east.
+- { proto: Carpet, pos: "1.5,9.5" }
+- { proto: Carpet, pos: "2.5,9.5" }
+- { proto: Carpet, pos: "3.5,9.5" }
+- { proto: Carpet, pos: "1.5,8.5" }
+- { proto: Carpet, pos: "2.5,8.5" }
+- { proto: Carpet, pos: "3.5,8.5" }
+
+- { proto: Carpet, pos: "1.5,5.5" }
+- { proto: Carpet, pos: "2.5,5.5" }
+- { proto: Carpet, pos: "3.5,5.5" }
+- { proto: Carpet, pos: "1.5,4.5" }
+- { proto: Carpet, pos: "2.5,4.5" }
+- { proto: Carpet, pos: "3.5,4.5" }
+- { proto: Carpet, pos: "1.5,3.5" }
+- { proto: Carpet, pos: "2.5,3.5" }
+- { proto: Carpet, pos: "3.5,3.5" }
+
+- { proto: CarpetGreen, pos: "10.5,4.5" }
+- { proto: CarpetGreen, pos: "11.5,4.5" }
+- { proto: CarpetGreen, pos: "12.5,4.5" }
+- { proto: CarpetGreen, pos: "13.5,4.5" }
+- { proto: CarpetGreen, pos: "10.5,3.5" }
+- { proto: CarpetGreen, pos: "11.5,3.5" }
+- { proto: CarpetGreen, pos: "12.5,3.5" }
+- { proto: CarpetGreen, pos: "13.5,3.5" }
+- { proto: CarpetGreen, pos: "10.5,2.5" }
+- { proto: CarpetGreen, pos: "11.5,2.5" }
+- { proto: CarpetGreen, pos: "12.5,2.5" }
+- { proto: CarpetGreen, pos: "13.5,2.5" }
+
+# Behind the bar: the Booze-O-Mat, the dispensers and grinder on the back counter, a sink, a drain and shelves on the wall.
+- { proto: VendingMachineBooze, pos: "6.5,9.5" }
+- { proto: TableCounterWood, pos: "7.5,9.5" }
+- { proto: TableCounterWood, pos: "8.5,9.5" }
+- { proto: TableCounterWood, pos: "9.5,9.5" }
+- { proto: BoozeDispenser, pos: "7.5,9.5" }
+- { proto: SodaDispenser, pos: "8.5,9.5" }
+- { proto: KitchenReagentGrinder, pos: "9.5,9.5" }
+- { proto: SinkWide, pos: "10.5,9.5" }
+- { proto: DisposalUnit, pos: "13.5,9.5" }
+- { proto: ShelfBar, pos: "8.5,10.5" }
+- { proto: ShelfBar, pos: "10.5,10.5" }
+- { proto: PosterLegitHighClassMartini, pos: "6.5,10.5" }
+- { proto: FloorDrain, pos: "9.5,8.5" }
+
+# The bar counter, with a locked windoor at its west end, and things on it.
+- { proto: WindoorBarLocked, pos: "6.5,7.5" }
+- { proto: TableCounterWood, pos: "7.5,7.5" }
+- { proto: TableCounterWood, pos: "8.5,7.5" }
+- { proto: TableCounterWood, pos: "9.5,7.5" }
+- { proto: TableCounterWood, pos: "10.5,7.5" }
+- { proto: TableCounterWood, pos: "11.5,7.5" }
+- { proto: TableCounterWood, pos: "12.5,7.5" }
+- { proto: TableCounterWood, pos: "13.5,7.5" }
+- { proto: DeskBell, pos: "7.5,7.6" }
+- { proto: DrinkGlass, pos: "8.35,7.6" }
+- { proto: DrinkGlass, pos: "8.7,7.55" }
+- { proto: DrinkShaker, pos: "9.6,7.65" }
+- { proto: DrinkVodkaBottleFull, pos: "10.5,7.65" }
+- { proto: RagItem, pos: "11.6,7.55" }
+- { proto: DrinkBeerBottleFull, pos: "12.35,7.6" }
+- { proto: Ashtray, pos: "12.7,7.55" }
+- { proto: ComputerTelevision, pos: "13.5,7.65" }
+
+# Bar stools along the counter, leaving room at the bell.
+- { proto: StoolBar, pos: "8.5,6.5" }
+- { proto: StoolBar, pos: "9.5,6.5" }
+- { proto: StoolBar, pos: "10.5,6.5" }
+- { proto: StoolBar, pos: "11.5,6.5" }
+- { proto: StoolBar, pos: "12.5,6.5" }
+- { proto: StoolBar, pos: "13.5,6.5" }
+
+# The stage with the piano, the jukebox and the cigarette machine.
+- { proto: PianoInstrument, pos: "2.5,9.5", rot: 180 }
+- { proto: Stool, pos: "2.5,8.5" }
+- { proto: Railing, pos: "1.5,7.5", rot: 180 }
+- { proto: Railing, pos: "2.5,7.5", rot: 180 }
+- { proto: PaintingNightHawks, pos: "2.5,10.5" }
+- { proto: Jukebox, pos: "4.5,9.5" }
+- { proto: VendingMachineCigs, pos: "5.5,6.5", rot: 0 }
+
+# The booth.
+- { proto: TableWood, pos: "1.5,4.5" }
+- { proto: TableWood, pos: "2.5,4.5" }
+- { proto: TableWood, pos: "3.5,4.5" }
+- { proto: ChairWood, pos: "1.5,5.5" }
+- { proto: ChairWood, pos: "2.5,5.5" }
+- { proto: ChairWood, pos: "3.5,5.5" }
+- { proto: ChairWood, pos: "1.5,3.5", rot: 180 }
+- { proto: ChairWood, pos: "2.5,3.5", rot: 180 }
+- { proto: ChairWood, pos: "3.5,3.5", rot: 180 }
+- { proto: DrinkWineBottleFull, pos: "2.5,4.65" }
+- { proto: DrinkGlass, pos: "1.5,4.6" }
+- { proto: Ashtray, pos: "3.5,4.55" }
+
+# The games table.
+- { proto: TableCarpet, pos: "11.5,3.5" }
+- { proto: TableCarpet, pos: "12.5,3.5" }
+- { proto: ChairWood, pos: "11.5,4.5" }
+- { proto: ChairWood, pos: "12.5,4.5" }
+- { proto: ChairWood, pos: "11.5,2.5", rot: 180 }
+- { proto: ChairWood, pos: "12.5,2.5", rot: 180 }
+- { proto: ChairWood, pos: "10.5,3.5", rot: 90 }
+- { proto: ChairWood, pos: "13.5,3.5", rot: -90 }
+- { proto: ChessBoard, pos: "11.5,3.55" }
+- { proto: d6Dice, pos: "12.55,3.55" }
+
+# In the corners.
+- { proto: DisposalUnit, pos: "1.5,2.5" }
+- { proto: PottedPlant12, pos: "4.5,2.5" }
+
+# On the walls: alarms, the extinguisher, a screen, the APC and an intercom; a sensor, a camera and an emergency light.
+- { proto: AirAlarm, pos: "8.5,1.5" }
+- { proto: FireAlarm, pos: "9.5,1.5" }
+- { proto: ExtinguisherCabinetFilled, pos: "5.5,8.5", rot: -90 }
+- { proto: Screen, pos: "4.5,10.5", rot: 0 }
+- { proto: APCBasic, pos: "13.5,10.5", rot: 0 }
+- { proto: Intercom, pos: "14.5,8.5", rot: -90 }
+- { proto: AirSensor, pos: "8.5,2.5" }
+- { proto: SurveillanceCameraService, pos: "1.5,9.5", rot: 180 }
+- { proto: EmergencyLight, pos: "5.5,2.5", rot: 180 }
+
+# Lights: tubes on the north and south walls, small bulbs on the west and east walls, and two in the corridor.
+- { proto: Poweredlight, pos: "3.5,9.5" }
+- { proto: Poweredlight, pos: "7.5,9.5" }
+- { proto: Poweredlight, pos: "11.5,9.5" }
+- { proto: PoweredSmallLight, pos: "1.5,6.5", rot: 90 }
 - { proto: PoweredSmallLight, pos: "1.5,3.5", rot: 90 }
-- { proto: PoweredSmallLight, pos: "7.5,4.5", rot: -90 }
+- { proto: PoweredSmallLight, pos: "13.5,5.5", rot: -90 }
+- { proto: Poweredlight, pos: "2.5,2.5", rot: 180 }
+- { proto: Poweredlight, pos: "13.5,2.5", rot: 180 }
+- { proto: Poweredlight, pos: "1.5,0.5" }
+- { proto: Poweredlight, pos: "13.5,0.5" }
 decals:
-- { id: WoodTrimThinLineN, pos: "1,4" }
-- { id: WoodTrimThinLineN, pos: "2,4" }
-- { id: WoodTrimThinLineN, pos: "3,4" }
-- { id: WoodTrimThinLineN, pos: "4,4" }
-- { id: WoodTrimThinLineN, pos: "5,4" }
-- { id: WoodTrimThinLineN, pos: "6,4" }
-- { id: WoodTrimThinLineN, pos: "7,4" }
-- { id: DirtLight, pos: "3,2", color: "#FFFFFF80" }
-- { id: DirtMedium, pos: "7,3", color: "#FFFFFF60", angle: 90 }
+- { id: WoodTrimThinLineN, pos: "6,6" }
+- { id: WoodTrimThinLineN, pos: "7,6" }
+- { id: WoodTrimThinLineN, pos: "8,6" }
+- { id: WoodTrimThinLineN, pos: "9,6" }
+- { id: WoodTrimThinLineN, pos: "10,6" }
+- { id: WoodTrimThinLineN, pos: "11,6" }
+- { id: WoodTrimThinLineN, pos: "12,6" }
+- { id: WoodTrimThinLineN, pos: "13,6" }
+- { id: DirtLight, pos: "6,4", color: "#FFFFFF60" }
+- { id: DirtLight, pos: "9,5", color: "#FFFFFF50", angle: 90 }

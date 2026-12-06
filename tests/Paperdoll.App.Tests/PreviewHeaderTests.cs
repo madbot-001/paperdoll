@@ -44,7 +44,9 @@ public class PreviewHeaderTests
         floor.SelectedIndex = DemoRoomTests.RoomItem;
         Dispatcher.UIThread.RunJobs();
         Assert.True(controls.IsVisible);
-        Assert.True(Find<ComboBox>(window, "RoomBox").IsEffectivelyVisible);
+        // The built-in bar is the only room, so there is none to choose; lighting is still offered.
+        Assert.False(Find<ComboBox>(window, "RoomBox").IsEffectivelyVisible);
+        Assert.False(Find<TextBlock>(window, "RoomLabel").IsEffectivelyVisible);
         Assert.True(Find<CheckBox>(window, "LightingBox").IsEffectivelyVisible);
 
         floor.SelectedIndex = DemoRoomTests.BlankItem;

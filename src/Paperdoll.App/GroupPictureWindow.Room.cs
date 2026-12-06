@@ -48,6 +48,8 @@ public partial class GroupPictureWindow
         RoomButton.IsChecked = options.Layout == GroupLayout.DemoRoom && _roomList.Count > 0;
         LineupButton.IsChecked = RoomButton.IsChecked != true;
         RoomBox.ItemsSource = _roomList.Select(r => r.Name).ToList();
+        // With one room there is nothing to choose: it is used without a box.
+        RoomLabel.IsVisible = RoomBox.IsVisible = _roomList.Count > 1;
         var first = _cast.Count > 0 ? _cast[0].Member.Job : null;
         var room = options.Room is { } id && rooms?.Rooms.GetValueOrDefault(id) is { } chosen ? chosen
             : rooms != null && _session?.Content is { } content ? rooms.For(first, content.Prototypes) : null;

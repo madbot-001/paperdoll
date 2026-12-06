@@ -125,6 +125,34 @@ public class RoomFileTests
     }
 
     [Fact]
+    public void Other_room_files_in_the_user_folder_are_added_and_unreadable_ones_reported()
+    {
+        var folder = Folder(TestRooms.Room);
+        File.WriteAllText(Path.Combine(folder, "lab.yml"), TestRooms.Room.Replace("id: bar", "id: lab").Replace("name: Test bar", "name: Test lab"));
+        File.WriteAllText(Path.Combine(folder, "broken.yml"), "id: attic\nname: Attic\n");
+        File.WriteAllText(Path.Combine(folder, "notes.txt"), "not a room");
+        try
+        {
+            var catalog = RoomCatalog.Load(folder);
+            Assert.Equal(["bar", "lab"], catalog.Rooms.Keys.Order(StringComparer.Ordinal));
+            Assert.Equal(("Test bar", "Test lab"), (catalog.Rooms["bar"].Name, catalog.Rooms["lab"].Name));
+            var problem = Assert.Single(catalog.Problems);
+            Assert.Equal($"{Path.Combine(folder, "broken.yml")} could not be read: it has no legend. It is not offered.", problem);
+
+            // Another file with the bar's id takes its place too.
+            File.Delete(Path.Combine(folder, "bar.yml"));
+            File.WriteAllText(Path.Combine(folder, "my-bar.yml"), TestRooms.Room.Replace("name: Test bar", "name: My bar"));
+            Assert.Equal("My bar", RoomCatalog.Load(folder).Rooms["bar"].Name);
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+        // A folder that is not there adds nothing.
+        Assert.Equal(["bar"], RoomCatalog.Load(folder).Rooms.Keys);
+    }
+
+    [Fact]
     public void A_broken_user_file_is_reported_and_the_built_in_room_used()
     {
         var folder = Folder("id: bar\nname: Mine\n");
@@ -145,12 +173,12 @@ public class RoomFileTests
         Room.TryParse($"id: {id}\n{fields}\nstand: \"0,0\"\nlegend: {{ f: FloorTest }}\ntiles: [ \"f\" ]\n", out _)!;
 
     [Fact]
-    public void A_job_gets_the_room_naming_it_then_one_for_its_department_then_the_hallway()
+    public void A_job_gets_the_room_naming_it_then_one_for_its_department_then_the_bar()
     {
         var prototypes = PrototypeIndex.Load([new PrototypeSource("room.yml", Encoding.UTF8.GetBytes(TestRooms.Prototypes))]);
         var rooms = new[]
         {
-            Named("hallway", ""), Named("shop", "jobs: [ Clerk ]"), Named("lounge", "departments: [ Service ]"), Named("office", "departments: [ Command ]"),
+            Named("bar", ""), Named("shop", "jobs: [ Clerk ]"), Named("lounge", "departments: [ Service ]"), Named("office", "departments: [ Command ]"),
             Named("attic", "jobsIfNoDepartment: [ Boss, Loner ]"),
         };
         var catalog = new RoomCatalog(rooms.ToDictionary(r => r.Id), []);
@@ -162,8 +190,10 @@ public class RoomFileTests
         // A department's room wins over one taking the job only when its departments have none.
         Assert.Equal("office", catalog.For("Boss", prototypes).Id);
         Assert.Equal("attic", catalog.For("Loner", prototypes).Id);
-        Assert.Equal("hallway", catalog.For("Nobody", prototypes).Id);
-        Assert.Equal("hallway", catalog.For(null, prototypes).Id);
+        Assert.Equal("bar", catalog.For("Nobody", prototypes).Id);
+        Assert.Equal("bar", catalog.For(null, prototypes).Id);
+        // Without a bar, the first room by id.
+        Assert.Equal("attic", new RoomCatalog(rooms.Skip(1).ToDictionary(r => r.Id), []).For("Nobody", prototypes).Id);
     }
 
     // Made-up departments under upstream's ids and Delta-V's, and the jobs in them.
@@ -206,11 +236,21 @@ public class RoomFileTests
           roles: [ Wanderer ]
         """;
 
+    // Rooms for each department, as a user might add them, named as the rooms before the bar were.
+    private static RoomCatalog DepartmentRooms() => new(new[]
+    {
+        Named("bar", "departments: [ Service ]\njobs: [ Bartender ]\njobsIfNoDepartment: [ Botanist, Chaplain, Clown, Librarian, Mime, Musician, Reporter, ServiceWorker, TramDriver ]"),
+        Named("bridge", "departments: [ Command ]"), Named("cargo", "departments: [ Cargo, Logistics ]"),
+        Named("engine", "departments: [ Engineering ]"), Named("hallway", "jobs: [ Janitor ]"), Named("kitchen", "jobs: [ Chef ]"),
+        Named("lab", "departments: [ Science, Epistemics ]"), Named("medical", "departments: [ Medical ]"),
+        Named("security", "departments: [ Security, Justice ]\njobs: [ Lawyer ]"),
+    }.ToDictionary(r => r.Id), []);
+
     [Fact]
-    public void The_built_in_rooms_suit_each_department_and_the_jobs_they_name()
+    public void Rooms_naming_departments_suit_each_department_and_the_jobs_they_name()
     {
         var prototypes = PrototypeIndex.Load([new PrototypeSource("departments.yml", Encoding.UTF8.GetBytes(Departments))]);
-        var catalog = RoomCatalog.Load(null);
+        var catalog = DepartmentRooms();
         string RoomOf(string? job) => catalog.For(job, prototypes).Id;
 
         // Heads go to the bridge, Command weighing most.
@@ -222,8 +262,8 @@ public class RoomFileTests
         Assert.Equal(["security", "lab", "cargo"], new[] { "Judge", "Mystic", "Mover" }.Select(RoomOf));
         // Jobs a room names, over their department's room.
         Assert.Equal(["kitchen", "hallway", "security"], new[] { "Chef", "Janitor", "Lawyer" }.Select(RoomOf));
-        // A department no room names, a job in none, and no job: the hallway.
-        Assert.Equal(["hallway", "hallway", "hallway"], new[] { "Wanderer", "Nobody", null }.Select(RoomOf));
+        // A department no room names, a job in none, and no job: the bar.
+        Assert.Equal(["bar", "bar", "bar"], new[] { "Wanderer", "Nobody", null }.Select(RoomOf));
 
         // A fork with no Service department, its service jobs in Civilian with the Passenger.
         var civilian = PrototypeIndex.Load([new PrototypeSource("departments.yml", Encoding.UTF8.GetBytes("""
@@ -238,7 +278,7 @@ public class RoomFileTests
         string CivilianRoomOf(string job) => catalog.For(job, civilian).Id;
         Assert.Equal(["bar", "bar", "bar", "bar", "bar", "bar", "bar", "bar"],
             new[] { "Bartender", "Botanist", "Chaplain", "Clown", "Librarian", "Mime", "Musician", "Reporter" }.Select(CivilianRoomOf));
-        Assert.Equal(["hallway", "kitchen", "hallway", "security", "bridge"], new[] { "Passenger", "Chef", "Janitor", "Lawyer", "HeadOfPersonnel" }.Select(CivilianRoomOf));
+        Assert.Equal(["bar", "kitchen", "hallway", "security", "bridge"], new[] { "Passenger", "Chef", "Janitor", "Lawyer", "HeadOfPersonnel" }.Select(CivilianRoomOf));
 
         // The same, with the chaplain and the librarian moved to Epistemics, which has a room.
         var epistemics = PrototypeIndex.Load([new PrototypeSource("departments.yml", Encoding.UTF8.GetBytes("""
@@ -249,7 +289,12 @@ public class RoomFileTests
               id: Civilian
               roles: [ Passenger, Bartender, Botanist, Clown, Mime ]
             """))]);
-        Assert.Equal(["lab", "lab", "bar", "bar", "hallway"], new[] { "Chaplain", "Librarian", "Bartender", "Mime", "Passenger" }.Select(j => catalog.For(j, epistemics).Id));
+        Assert.Equal(["lab", "lab", "bar", "bar", "bar"], new[] { "Chaplain", "Librarian", "Bartender", "Mime", "Passenger" }.Select(j => catalog.For(j, epistemics).Id));
+
+        // The built-in bar alone is every job's room.
+        var builtIn = RoomCatalog.Load(null);
+        Assert.Equal(["bar"], builtIn.Rooms.Keys);
+        Assert.All(new[] { "Boss", "Guard", "Healer", "Chef", "Wanderer", "Nobody", null }, job => Assert.Equal("bar", builtIn.For(job, prototypes).Id));
     }
 
     // Light fixtures a room lights itself with.
@@ -260,7 +305,7 @@ public class RoomFileTests
     {
         var assembly = typeof(RoomCatalog).Assembly;
         var resources = assembly.GetManifestResourceNames().Where(n => n.StartsWith("Paperdoll.Core.Rooms.", StringComparison.Ordinal) && n.EndsWith(".yml", StringComparison.Ordinal)).ToList();
-        Assert.Equal(["bar", "bridge", "cargo", "engine", "hallway", "kitchen", "lab", "medical", "security"],
+        Assert.Equal(["bar"],
             resources.Select(n => n["Paperdoll.Core.Rooms.".Length..^".yml".Length]).Order(StringComparer.Ordinal));
         foreach (var resource in resources)
         {
@@ -278,6 +323,42 @@ public class RoomFileTests
             var (x, y) = room.Stand;
             Assert.All(room.Entities.Where(e => (int)MathF.Floor(e.X) == x && (int)MathF.Floor(e.Y) == y), e => Assert.StartsWith("Carpet", e.Proto));
         }
+    }
+
+    [Fact]
+    public void The_built_in_bar_is_15_by_11_with_the_character_on_open_floor_south_of_the_stools()
+    {
+        var bar = RoomCatalog.Load(null).Rooms[RoomCatalog.FallbackRoom];
+
+        Assert.Equal(("bar", "Bar", 15, 11, (9, 5)), (bar.Id, bar.Name, bar.Width, bar.Height, bar.Stand));
+        Assert.Equal("FloorWood", bar.TileAt(9, 5));
+        Assert.Contains(bar.Entities, e => e is { Proto: "StoolBar", X: 9.5f, Y: 6.5f });
+        Assert.Equal(169, bar.Entities.Count);
+        Assert.Equal(10, bar.Decals.Count);
+    }
+
+    [Theory]
+    [InlineData("deltav")]
+    [InlineData("upstream")]
+    public async Task The_built_in_bar_draws_lit_from_a_real_fork_with_every_thing_it_names(string forkId)
+    {
+        var store = Environment.GetEnvironmentVariable("PAPERDOLL_STORE");
+        Assert.SkipWhen(store == null, "Set PAPERDOLL_STORE to a store with the forks to draw the bar from them.");
+        var ct = TestContext.Current.CancellationToken;
+        await using var session = await EditorSession.OpenAsync(store, ct);
+        await session.LoadForkAsync(Forks.KnownForks.Find(forkId)!, update: false, ct: ct);
+        var bar = RoomCatalog.Load(null).Rooms["bar"];
+
+        var prototypes = session.Content!.Prototypes;
+        var missing = bar.Entities.Select(e => e.Proto).Distinct().Where(p => !prototypes.TryGet("entity", p, out _))
+            .Concat(bar.Decals.Select(d => d.Id).Distinct().Where(d => !prototypes.TryGet("decal", d, out _))).ToList();
+        Assert.Empty(missing);
+        var scene = await session.RoomAsync(bar, ct);
+        Assert.Null(scene.LightProblem);
+        Assert.NotNull(scene.Light);
+        using var flat = scene.Paint(SKColors.Black);
+        using var lit = scene.Paint(SKColors.Black, lit: true);
+        Assert.True(lit.Below.Width >= 15 * 32 && lit.Below.Height >= 11 * 32);
     }
 }
 

@@ -26,7 +26,7 @@ public class GroupRoomWindowTests
 
     // The open character as the doll (its job draws a red body), another character from a file,
     // and the window in the demo room layout; the test runs once the room is drawn.
-    private static async Task InRoom(Func<GroupPictureWindow, EditorSession, Task> test)
+    private static async Task InRoom(Func<GroupPictureWindow, EditorSession, Task> test, RoomCatalog? catalog = null, GroupOptions? asked = null)
     {
         var ct = TestContext.Current.CancellationToken;
         await using var editor = TestForks.Session();
@@ -38,11 +38,11 @@ public class GroupRoomWindowTests
         Directory.CreateDirectory(folder);
         var second = Path.Combine(folder, "second.yml");
         File.WriteAllText(second, Character("Second Doll", "Porter"));
-        var rooms = new RoomCatalog(new Dictionary<string, Room> { ["bar"] = Room.TryParse(TestRooms.Room, out _)! }, []);
+        var rooms = catalog ?? new RoomCatalog(new Dictionary<string, Room> { ["bar"] = Room.TryParse(TestRooms.Room, out _)! }, []);
 
         await HeadlessApp.Session.Dispatch(async () =>
         {
-            var options = new GroupOptions(Layout: GroupLayout.DemoRoom, Zoom: 2, Names: false, Credit: true);
+            var options = asked ?? new GroupOptions(Layout: GroupLayout.DemoRoom, Zoom: 2, Names: false, Credit: true);
             var window = new GroupPictureWindow(editor, editor.CastFromOpen(), options, _ => { }, rooms) { Width = 1040, Height = 640 };
             window.Show();
             await window.AddPathsAsync([second]);
@@ -174,4 +174,30 @@ public class GroupRoomWindowTests
         Assert.Equal(new Vector2(1.5f, 2.5f), window.Cast[0].Place);
         return Task.CompletedTask;
     });
+
+    [Fact]
+    public async Task The_Room_box_shows_only_when_there_is_more_than_one_room_and_an_old_room_id_gives_the_bar()
+    {
+        // One room, and options saved when the hallway was a room: the bar, with no box to choose it.
+        await InRoom((window, _) =>
+        {
+            Assert.False(Find<ComboBox>(window, "RoomBox").IsVisible);
+            Assert.False(Find<TextBlock>(window, "RoomLabel").IsVisible);
+            Assert.Equal(0, Find<ComboBox>(window, "RoomBox").SelectedIndex);
+            Assert.Equal("bar", window.Scene!.Room.Id);
+            Assert.True(Find<CheckBox>(window, "LightingBox").IsEffectivelyVisible);
+            return Task.CompletedTask;
+        }, asked: new GroupOptions(Layout: GroupLayout.DemoRoom, Room: "hallway", Zoom: 2));
+
+        var bar = Room.TryParse(TestRooms.Room, out _)!;
+        var lab = Room.TryParse(TestRooms.Room.Replace("id: bar", "id: lab").Replace("name: Test bar", "name: Test lab"), out _)!;
+        await InRoom((window, _) =>
+        {
+            Assert.True(Find<ComboBox>(window, "RoomBox").IsEffectivelyVisible);
+            Assert.True(Find<TextBlock>(window, "RoomLabel").IsEffectivelyVisible);
+            Assert.Equal(["Test bar", "Test lab"], Find<ComboBox>(window, "RoomBox").ItemsSource!.Cast<string>());
+            Assert.Equal("Test lab", Find<ComboBox>(window, "RoomBox").SelectedItem);
+            return Task.CompletedTask;
+        }, new RoomCatalog(new Dictionary<string, Room> { ["bar"] = bar, ["lab"] = lab }, []), new GroupOptions(Layout: GroupLayout.DemoRoom, Room: "lab", Zoom: 2));
+    }
 }

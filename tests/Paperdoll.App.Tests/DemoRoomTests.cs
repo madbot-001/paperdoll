@@ -472,14 +472,39 @@ public class DemoRoomTests
         Find<ComboBox>(window, "FloorBox").SelectedIndex = RoomItem;
         Dispatcher.UIThread.RunJobs();
         Assert.True(RoomBox(window).IsEnabled);
-        // By job first; then each room by name, a replaced room under its new name.
-        Assert.Equal(["By job", "Bridge", "Cargo bay", "Engine room", "Kitchen", "Medical bay", "Research lab", "Security office", "Test bar", "Test hall"],
-            RoomBox(window).ItemsSource!.Cast<string>());
+        // By job first; then each room by name, a replaced room under its new name, and a room of the user's own.
+        Assert.Equal(["By job", "Test bar", "Test hall"], RoomBox(window).ItemsSource!.Cast<string>());
         Assert.Equal(0, RoomBox(window).SelectedIndex);
+        Assert.True(RoomBox(window).IsEffectivelyVisible);
+        Assert.True(Find<TextBlock>(window, "RoomLabel").IsEffectivelyVisible);
 
         Find<ComboBox>(window, "FloorBox").SelectedIndex = PlainItem;
         Dispatcher.UIThread.RunJobs();
         Assert.False(RoomBox(window).IsEnabled);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task With_one_room_the_Room_box_is_hidden_and_Lighting_still_offered() => OnWindow(TestRooms.Fork, (window, editor) =>
+    {
+        editor.PreviewJob = "Sculptor";
+        ChooseRoom(window);
+        WaitForRoom(window);
+
+        Assert.Equal(["By job", "Test bar"], RoomBox(window).ItemsSource!.Cast<string>());
+        Assert.Equal(0, RoomBox(window).SelectedIndex);
+        Assert.False(RoomBox(window).IsVisible);
+        Assert.False(Find<TextBlock>(window, "RoomLabel").IsVisible);
+        Assert.True(Find<CheckBox>(window, "LightingBox") is { IsEffectivelyVisible: true, IsEnabled: true });
+        // A room saved by an older version, no longer there, shows the bar with nothing to choose.
+        Find<ComboBox>(window, "FloorBox").SelectedIndex = PlainItem;
+        Dispatcher.UIThread.RunJobs();
+        typeof(MainWindow).GetField("_settings", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(window,
+            ((AppSettings)Field(window, "_settings")!) with { Room = "hallway" });
+        Find<ComboBox>(window, "FloorBox").SelectedIndex = RoomItem;
+        WaitForRoom(window);
+        Assert.Equal(0, RoomBox(window).SelectedIndex);
+        Assert.False(RoomBox(window).IsVisible);
         return Task.CompletedTask;
     });
 
@@ -501,13 +526,13 @@ public class DemoRoomTests
         ChooseRoomItem(window, "By job");
         WaitFor(() => Pixel(window, -64 + 8, 56) == TestRooms.Green);
 
-        // A job no room names gets the hallway; chosen, the bar shows for it.
+        // A job no room names gets the bar; chosen, the hallway shows for it.
         ChooseJob(window, editor, "Sculptor");
-        WaitFor(() => Pixel(window, -64 + 8, 56) == TestRooms.Blue);
-        ChooseRoomItem(window, "Test bar");
         WaitFor(() => Pixel(window, -64 + 8, 56) == TestRooms.Green);
-        ChooseRoomItem(window, "By job");
+        ChooseRoomItem(window, "Test hall");
         WaitFor(() => Pixel(window, -64 + 8, 56) == TestRooms.Blue);
+        ChooseRoomItem(window, "By job");
+        WaitFor(() => Pixel(window, -64 + 8, 56) == TestRooms.Green);
         return Task.CompletedTask;
     });
 
@@ -715,6 +740,9 @@ public class DemoRoomSettingsTests
             typeof(MainWindow).GetMethod("LoadSettings", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(window, []);
         static ComboBox Rooms(MainWindow window) => window.FindControl<ComboBox>("RoomBox")!;
         var settings = Path.Combine(data, "settings.json");
+        // A second room of the user's own, so there is a room to choose.
+        Directory.CreateDirectory(Path.Combine(data, "rooms"));
+        File.WriteAllText(Path.Combine(data, "rooms", "kitchen.yml"), TestRooms.Room.Replace("id: bar", "id: kitchen").Replace("name: Test bar", "name: Kitchen"));
         try
         {
             await OnWindow(TestRooms.Fork, (window, _) =>

@@ -95,6 +95,7 @@ public class GroupPictureScreenshotTests
             {
                 ("room", new GroupOptions(Layout: GroupLayout.DemoRoom, Room: "bar")),
                 ("room-whole", new GroupOptions(Layout: GroupLayout.DemoRoom, Room: "bar", RoomTiles: ShareOptions.WholeRoom, Zoom: 3)),
+                ("room-whole-unlit", new GroupOptions(Layout: GroupLayout.DemoRoom, Room: "bar", RoomTiles: ShareOptions.WholeRoom, Zoom: 3, Lit: false)),
             })
             {
                 var window = new GroupPictureWindow(editor, editor.CastFromOpen(), options, _ => { }, rooms) { Width = 1040, Height = 640 };

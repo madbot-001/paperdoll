@@ -64,7 +64,7 @@ public partial class MainWindow
     }
 
     // Fills the Room box with "By job" and the rooms as now read, and selects the saved one; none,
-    // or one no longer there, is "By job".
+    // or one no longer there, is "By job". With one room there is nothing to choose, and the box is hidden.
     private void ShowRoomChoices()
     {
         _roomChoices = Rooms().Rooms.Values.OrderBy(r => r.Name, StringComparer.CurrentCulture).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();
@@ -73,6 +73,7 @@ public partial class MainWindow
         RoomBox.ItemsSource = _roomChoices.Select(r => r.Name).Prepend("By job").ToList();
         RoomBox.SelectedIndex = _roomChoices.FindIndex(r => r.Id == _settings.Room) + 1;
         RoomBox.IsEnabled = FloorShown() == FloorMode.DemoRoom;
+        RoomLabel.IsVisible = RoomBox.IsVisible = _roomChoices.Count > 1;
         DemoRoomControls.IsVisible = FloorShown() == FloorMode.DemoRoom;
         _refreshing = wasRefreshing;
     }
