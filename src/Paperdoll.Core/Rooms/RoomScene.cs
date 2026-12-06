@@ -121,6 +121,11 @@ public sealed class RoomScene : IDisposable
             IsDisposed = true;
             foreach (var image in _owned)
                 image.Dispose();
+            _floor?.Picture.Dispose();
+            _floor = null;
+            foreach (var lit in _litItems.Values)
+                lit?.Image.Dispose();
+            _litItems.Clear();
         }
     }
 
@@ -444,7 +449,9 @@ public sealed class RoomScene : IDisposable
     /// y-sort key its square's south edge, after every entity of the same depth and key (as
     /// <see cref="OverCharacter"/> has it for one), so a counter a row south of one character
     /// draws over it and under a character south of the counter. When <paramref name="lit"/>,
-    /// each character is lit where it stands, its unshaded layers keeping their colour.
+    /// each character is lit where it stands, its unshaded layers keeping their colour. The tiles,
+    /// edges, decals and entities are lit at 32 pixels a tile, as <see cref="Paint"/> lights them,
+    /// and kept, so drawing again with the characters moved lights only the characters.
     /// </summary>
     public GroupRoomPicture PaintGroup(SKColor plate, IReadOnlyList<PlacedCharacter> cast, bool lit = false, int zoom = 1)
     {
@@ -464,25 +471,13 @@ public sealed class RoomScene : IDisposable
         var height = (int)((extent.MaxY - extent.MinY) * size);
         var view = new Matrix3x2(size, 0, 0, -size, -extent.MinX * size, extent.MaxY * size);
         var sampling = new SKSamplingOptions(SKFilterMode.Nearest);
-        using var paint = new SKPaint { IsAntialias = false };
 
         var picture = new SKBitmap(Math.Max(1, width), Math.Max(1, height), SKColorType.Rgba8888, SKAlphaType.Premul);
         using var canvas = new SKCanvas(picture);
         canvas.Clear(SKColors.Transparent);
-        foreach (var tile in Tiles)
-        {
-            var x = (tile.X - extent.MinX) * size;
-            var y = (extent.MaxY - tile.Y - 1) * size;
-            if (!tile.Picture.Draw(canvas, tile.Tile, x, y, size, sampling, paint))
-            {
-                paint.Color = plate;
-                canvas.DrawRect(x, y, size, size, paint);
-            }
-        }
-        foreach (var item in Edges.Concat(Decals))
-            PaintItem(canvas, view, item, sampling);
-        canvas.Flush();
-        light?.LightPicture(picture, extent.MinX, extent.MaxY, 1 / size, 1 / size);
+        // The tiles, edges and decals never move with the characters: drawn and lit once at 32
+        // pixels a tile, as Paint draws them, and laid down scaled up whole pixel by whole pixel.
+        canvas.DrawImage(Floor(plate, light, extent), SKRect.Create(width, height), sampling, null);
 
         // The characters among the entities, each after the entities of its depth and key, in cast order among themselves.
         var order = Entities.Select((e, i) => (Depth: e.DrawDepth, Sort: e.SortY, Index: e.Index, Entity: (EntityVisual?)e, Character: -1))
@@ -494,7 +489,12 @@ public sealed class RoomScene : IDisposable
             if (entity != null)
             {
                 foreach (var item in entity.Items)
-                    PaintItem(canvas, view, item, sampling, light, extent, size);
+                {
+                    if (light != null && !item.Unshaded)
+                        PaintLitItem(canvas, item, sampling, light, extent, size);
+                    else
+                        PaintItem(canvas, view, item, sampling);
+                }
                 continue;
             }
             var character = cast[index];
@@ -505,6 +505,83 @@ public sealed class RoomScene : IDisposable
                 (bounds.MaxX - bounds.MinX) * size, (bounds.MaxY - bounds.MinY) * size), sampling, null);
         }
         return new GroupRoomPicture(picture, extent, zoom);
+    }
+
+    // The tiles, their edges and the decals over an extent at 32 pixels a tile, lit when there is
+    // a light, as last drawn: a drag moves only the characters, so the same is asked for again.
+    private (SKColor Plate, LightField? Light, Box Extent, SKImage Picture)? _floor;
+
+    private SKImage Floor(SKColor plate, LightField? light, Box extent)
+    {
+        if (_floor is { } kept && kept.Plate == plate && kept.Light == light && kept.Extent == extent)
+            return kept.Picture;
+        _floor?.Picture.Dispose();
+        _floor = null;
+        var size = SpriteMath.PixelsPerTile;
+        var view = new Matrix3x2(size, 0, 0, -size, -extent.MinX * size, extent.MaxY * size);
+        var sampling = new SKSamplingOptions(SKFilterMode.Nearest);
+        using var paint = new SKPaint { IsAntialias = false };
+        using var floor = new SKBitmap(Math.Max(1, (int)((extent.MaxX - extent.MinX) * size)), Math.Max(1, (int)((extent.MaxY - extent.MinY) * size)),
+            SKColorType.Rgba8888, SKAlphaType.Premul);
+        using (var canvas = new SKCanvas(floor))
+        {
+            canvas.Clear(SKColors.Transparent);
+            foreach (var tile in Tiles)
+            {
+                var x = (tile.X - extent.MinX) * size;
+                var y = (extent.MaxY - tile.Y - 1) * size;
+                if (!tile.Picture.Draw(canvas, tile.Tile, x, y, size, sampling, paint))
+                {
+                    paint.Color = plate;
+                    canvas.DrawRect(x, y, size, size, paint);
+                }
+            }
+            foreach (var item in Edges.Concat(Decals))
+                PaintItem(canvas, view, item, sampling);
+            canvas.Flush();
+        }
+        light?.LightPicture(floor, extent.MinX, extent.MaxY, 1 / size, 1 / size);
+        var image = SKImage.FromBitmap(floor);
+        _floor = (plate, light, extent, image);
+        return image;
+    }
+
+    // Each shaded entity picture lit at 32 pixels a tile, as Paint lights it, with the pixel of
+    // the world its top-left corner falls on; it never moves, so a drag draws it from here.
+    private readonly Dictionary<DrawItem, (SKImage Image, int Left, int Top)?> _litItems = [];
+
+    // An entity's picture lit where it stands, laid down scaled up whole pixel by whole pixel.
+    private void PaintLitItem(SKCanvas canvas, DrawItem item, SKSamplingOptions sampling, LightField light, Box extent, float size)
+    {
+        if (!_litItems.TryGetValue(item, out var lit))
+            _litItems[item] = lit = LightItem(item, sampling, light);
+        if (lit is not { } found)
+            return;
+        var tile = SpriteMath.PixelsPerTile;
+        var scale = size / tile;
+        canvas.DrawImage(found.Image, SKRect.Create((found.Left / tile - extent.MinX) * size, (extent.MaxY + found.Top / tile) * size,
+            found.Image.Width * scale, found.Image.Height * scale), sampling, null);
+    }
+
+    private (SKImage Image, int Left, int Top)? LightItem(DrawItem item, SKSamplingOptions sampling, LightField light)
+    {
+        var size = SpriteMath.PixelsPerTile;
+        var bounds = item.Bounds;
+        // In the world's pixels, +y down.
+        var left = (int)MathF.Floor(bounds.MinX * size);
+        var right = (int)MathF.Ceiling(bounds.MaxX * size);
+        var top = (int)MathF.Floor(-bounds.MaxY * size);
+        var bottom = (int)MathF.Ceiling(-bounds.MinY * size);
+        if (right <= left || bottom <= top)
+            return null;
+        using var layer = new SKBitmap(right - left, bottom - top, SKColorType.Rgba8888, SKAlphaType.Premul);
+        using (var layerCanvas = new SKCanvas(layer))
+        {
+            layerCanvas.Clear(SKColors.Transparent);
+            PaintItem(layerCanvas, new Matrix3x2(size, 0, 0, -size, -left, -top), item, sampling);
+        }
+        light.LightPicture(layer, left / size, -top / size, 1 / size, 1 / size);
+        return (SKImage.FromBitmap(layer), left, top);
     }
 
     // An entity's picture, lit when there is a light and it is shaded: drawn on its own over the
