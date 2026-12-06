@@ -80,7 +80,7 @@ public partial class MainWindow
     /// <summary>Puts a button in the strip and an item in the View menu for each tab the fork has, when those changed.</summary>
     private void BuildStrip()
     {
-        var tabs = EditorTabs.Visible(_session!, ShowTechnicalDetails);
+        var tabs = EditorTabs.Visible(_session!, ShowTechnicalDetails, WardrobeIsOpen());
         if (tabs.SequenceEqual(_tabsShown))
             return;
         _tabsShown = tabs;

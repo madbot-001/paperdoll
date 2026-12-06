@@ -207,6 +207,7 @@ public partial class MainWindow
         if (_tabButtons.TryGetValue(EditorTab.Wardrobe, out var wardrobe))
             wardrobe.Content = _session!.HasDressUp ? "Wardrobe *" : "Wardrobe";
         ShowWardrobeCount();
+        UpdateWardrobeBox();
         // The species table shows the fork's species, which no edit changes.
         foreach (var tab in Enum.GetValues<EditorTab>().Where(t => t != EditorTab.Appearance))
             _staleTabs.Add(tab);

@@ -25,15 +25,17 @@ public static class EditorTabs
 
     /// <summary>
     /// The tabs the session's fork has, in strip order; Source only with technical details on.
-    /// The session must have a fork loaded.
+    /// The session must have a fork loaded. With <paramref name="wardrobeOpen"/> (the window's own state,
+    /// not the session's dress-up) the Wardrobe takes the place of the character's tabs.
     /// </summary>
-    public static IReadOnlyList<EditorTab> Visible(EditorSession session, bool technical)
+    public static IReadOnlyList<EditorTab> Visible(EditorSession session, bool technical, bool wardrobeOpen)
     {
         var fork = session.Fork ?? throw new InvalidOperationException("No fork is loaded.");
         var content = session.Content ?? throw new InvalidOperationException("No fork is loaded.");
-        // Dress-up on: the Wardrobe takes the place of the character's tabs. The credits stay in
-        // reach, as they list the sprites of what is tried on.
-        if (session.DressUpShown && session.DressedJob() != null)
+        // Wardrobe open: it takes the place of the character's tabs. The credits stay in reach,
+        // as they list the sprites of what is tried on. Whether the preview wears what was tried
+        // on (session.DressUpShown) is a separate choice, kept when the Wardrobe is closed.
+        if (wardrobeOpen && session.DressedJob() != null)
             return [EditorTab.Wardrobe, .. Enum.GetValues<EditorTab>().Where(tab => IsUtility(tab) && (technical || tab != EditorTab.Source))];
         return Enum.GetValues<EditorTab>().Where(tab => (technical || tab != EditorTab.Source) && Shows(session, fork, content, tab)).ToList();
     }

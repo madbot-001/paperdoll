@@ -59,8 +59,19 @@ public class WardrobeTabTests
         Dispatcher.UIThread.RunJobs();
     }
 
+    // The note the strip shows for the open slot.
     private static bool NoteShown(MainWindow window, string start) =>
-        InPage<TextBlock>(window).Any(t => t.IsVisible && t.Text?.StartsWith(start, StringComparison.Ordinal) == true);
+        Find<TextBlock>(window, "WardrobeStripNote") is { IsVisible: true } note && note.Text?.StartsWith(start, StringComparison.Ordinal) == true;
+
+    private static Button StripButton(MainWindow window, string name) => Find<Button>(window, name);
+
+    private static void Click(Button button)
+    {
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static CheckBox WardrobeBox(MainWindow window) => Find<CheckBox>(window, "WardrobeBox");
 
     private static DataGrid Grid(MainWindow window) => Find<DataGrid>(window, "WardrobeGrid");
 
@@ -107,6 +118,17 @@ public class WardrobeTabTests
     }
 
     [Fact]
+    public Task The_Wardrobe_replaces_the_tabs_by_the_windows_state_whatever_the_preview_wears() => OnWindow(TestForks.W, (_, editor) =>
+    {
+        editor.DressUpShown = true;
+        Assert.DoesNotContain(Wardrobe, EditorTabs.Visible(editor, technical: false, wardrobeOpen: false));
+        Assert.Equal([Wardrobe, Credits, Messages], EditorTabs.Visible(editor, technical: false, wardrobeOpen: true));
+        editor.DressUpShown = false;
+        Assert.Equal([Wardrobe, Credits, Messages], EditorTabs.Visible(editor, technical: false, wardrobeOpen: true));
+        return Task.CompletedTask;
+    });
+
+    [Fact]
     public Task The_side_list_has_a_row_per_slot_with_what_it_holds() => OnWindow(TestForks.W, (window, _) =>
     {
         window.ShowTab(Wardrobe);
@@ -115,15 +137,16 @@ public class WardrobeTabTests
             ["Head cap", "Neck nothing", "Jumpsuit clerk uniform", "Back nothing"],
             SideRows(window));
         Assert.Equal("Wardrobe: Head", Find<TextBlock>(window, "InspectorTitle").Text);
-        Assert.Contains(InPage<TextBlock>(window), t => t.Text == "Dress-up preview only");
-        Assert.Contains(InPage<TextBlock>(window), t => t.Text == "Clothes tried on here are for the preview and pictures, and are not saved to the character.");
+        Assert.Equal("Dress-up preview (not saved to character)", Find<TextBlock>(window, "WardrobeStripText").Text);
+        // The tall banner and the Slot / Wearing block are gone: the page holds nothing above the list.
+        Assert.DoesNotContain(InPage<TextBlock>(window), t => t.Text is "Slot" or "Wearing" or "Dress-up preview only");
         Assert.Equal(["From the job (cap)", "Nothing", "cap", "long scarf", "paper hat"], Rows(window).Select(r => r.Name));
         Assert.Equal("From the job (cap)", ((WardrobeRow)Grid(window).SelectedItem!).Name);
         return Task.CompletedTask;
     });
 
     [Fact]
-    public Task The_toolbar_button_turns_dress_up_off_and_on_keeping_what_was_tried_on() => OnWindow(TestForks.W, (window, editor) =>
+    public Task The_toolbar_button_opens_and_closes_the_wardrobe_and_leaves_the_outfit_on() => OnWindow(TestForks.W, (window, editor) =>
     {
         var button = Find<Button>(window, "WardrobeButton");
         var file = editor.File!.ToYaml();
@@ -132,14 +155,16 @@ public class WardrobeTabTests
         Assert.True(button.IsEnabled);
         Assert.Contains("on", button.Classes);
 
-        // Off: the job's outfit again, the scarf kept for later.
+        // Closed: the tabs are back, and the preview still wears the scarf.
         PressWardrobe(window);
         Assert.DoesNotContain("on", button.Classes);
         Assert.NotEqual(Wardrobe, window.ShownTab);
-        Assert.False(editor.Outfit()!.ContainsKey("neck"));
-        Assert.True(editor.HasDressUp);
+        Assert.True(editor.DressUpShown);
+        Assert.Equal("ClothingNeckScarf", editor.Outfit()!["neck"]);
+        Assert.True(WardrobeBox(window).IsVisible);
+        Assert.True(WardrobeBox(window).IsChecked);
 
-        // On: the Wardrobe is open again, wearing the scarf.
+        // Open again: the same scarf, listed in the side list.
         PressWardrobe(window);
         Assert.Contains("on", button.Classes);
         Assert.Equal(Wardrobe, window.ShownTab);
@@ -186,31 +211,256 @@ public class WardrobeTabTests
         Assert.Equal("Wardrobe (2)", button.Content);
 
         PressWardrobe(window);
-        InPage<Button>(window).Single(b => (string?)b.Content == "Reset all (2)").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Dispatcher.UIThread.RunJobs();
+        Click(StripButton(window, "ResetToJobButton"));
         Assert.Equal("Wardrobe", button.Content);
         Assert.DoesNotContain("overridden", button.Classes);
         return Task.CompletedTask;
     });
 
     [Fact]
-    public Task The_banner_says_the_dress_up_is_not_saved_and_Back_to_editor_leaves_the_wardrobe() => OnWindow(TestForks.W, (window, editor) =>
+    public Task The_strip_says_the_dress_up_is_not_saved_and_Back_to_editor_keeps_it_on() => OnWindow(TestForks.W, (window, editor) =>
     {
-        // The window opens with dress-up on, from the Appearance tab.
+        // The window opens with the Wardrobe open, from the Appearance tab.
         OpenSlot(window, "Neck");
         Pick(window, "long scarf");
 
-        var back = InPage<Button>(window).Single(b => (string?)b.Content == "Back to editor");
+        var back = StripButton(window, "WardrobeBackButton");
+        Assert.Equal("Back to editor", back.Content);
         Assert.Contains("primary", back.Classes);
-        Assert.Contains("banner", InPage<Border>(window).SelectMany(b => b.Classes));
+        Assert.Contains("banner", Find<Border>(window, "WardrobeStrip").Classes);
+        Assert.Contains("warning", Find<TextBlock>(window, "WardrobeStripText").Classes);
+        Assert.Equal("Take all off", StripButton(window, "TakeAllOffButton").Content);
+        Assert.Equal("Reset to job (1)", StripButton(window, "ResetToJobButton").Content);
 
-        back.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Click(back);
+
+        Assert.False(window.WardrobeOpen);
+        Assert.Equal(Appearance, window.ShownTab);
+        // The outfit stays on, and the box in the preview header says so.
+        Assert.True(editor.DressUpShown);
+        Assert.True(editor.HasDressUp);
+        Assert.Equal("ClothingNeckScarf", editor.Outfit()!["neck"]);
+        var box = WardrobeBox(window);
+        Assert.True(box.IsVisible);
+        Assert.True(box.IsChecked);
+        Assert.True(box.IsEnabled);
+        Assert.Equal("Wardrobe", box.Content);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task Back_to_editor_returns_to_the_tab_that_was_open_and_the_outfit_stays_on_while_editing() => OnWindow(TestForks.W, (window, editor) =>
+    {
+        // Open the Wardrobe from Markings, as the toolbar does.
+        window.ShowWardrobe(false);
+        window.ShowTab(Markings);
+        window.ShowWardrobe(true);
+        OpenSlot(window, "Neck");
+        Pick(window, "long scarf");
+
+        Click(StripButton(window, "WardrobeBackButton"));
+
+        Assert.Equal(Markings, window.ShownTab);
+        Assert.True(editor.DressUpShown);
+        Assert.True(WardrobeBox(window).IsChecked);
+        // Editing the character with the outfit on keeps it on.
+        TabTests.Apply(window, s => s.Edit(f => f.Name = "Quiet Person"));
+        Assert.True(editor.DressUpShown);
+        Assert.Equal("ClothingNeckScarf", editor.Outfit()!["neck"]);
+        Assert.True(WardrobeBox(window).IsChecked);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task Unticking_the_Wardrobe_box_shows_the_job_outfit_and_ticking_it_puts_the_picks_back() => OnWindow(TestForks.W, (window, editor) =>
+    {
+        OpenSlot(window, "Neck");
+        Pick(window, "long scarf");
+        OpenSlot(window, "Head");
+        Pick(window, "Nothing");
+        var box = WardrobeBox(window);
+        Assert.True(box.IsChecked);
+
+        box.IsChecked = false;
         Dispatcher.UIThread.RunJobs();
 
+        // The job's outfit again, with both picks kept.
         Assert.False(editor.DressUpShown);
-        Assert.Equal(Appearance, window.ShownTab);
-        // What was tried on is kept for when the wardrobe is opened again.
-        Assert.True(editor.HasDressUp);
+        Assert.Equal("ClothingHeadCap", editor.Outfit()!["head"]);
+        Assert.False(editor.Outfit()!.ContainsKey("neck"));
+        Assert.Equal(2, editor.DressUp.Count);
+        Assert.True(box.IsVisible);
+        Assert.Equal("Reset to job (2)", StripButton(window, "ResetToJobButton").Content);
+        // The pictures follow the box.
+        Assert.Empty(editor.CastFromOpen().DressUp);
+
+        box.IsChecked = true;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(editor.DressUpShown);
+        Assert.Equal("ClothingNeckScarf", editor.Outfit()!["neck"]);
+        Assert.False(editor.Outfit()!.ContainsKey("head"));
+        Assert.Equal(2, editor.CastFromOpen().DressUp.Count);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task The_Wardrobe_box_is_unavailable_while_clothes_are_off_and_hidden_with_nothing_tried_on() => OnWindow(TestForks.W, (window, editor) =>
+    {
+        var box = WardrobeBox(window);
+        Assert.False(box.IsVisible);
+        Assert.Equal("Show clothes tried on in Wardrobe in the preview and pictures (never saved to the character)", ToolTip.GetTip(box));
+
+        OpenSlot(window, "Neck");
+        Pick(window, "long scarf");
+        Assert.True(box.IsVisible);
+        Assert.True(box.IsEnabled);
+
+        Find<CheckBox>(window, "ClothesBox").IsChecked = false;
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(box.IsVisible);
+        Assert.False(box.IsEnabled);
+        Assert.True(box.IsChecked);
+        Assert.Contains("Clothes are hidden", Find<TextBlock>(window, "WardrobeStripNote").Text);
+
+        Find<CheckBox>(window, "ClothesBox").IsChecked = true;
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(box.IsEnabled);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task Trying_an_item_on_with_the_box_unticked_ticks_it_again() => OnWindow(TestForks.W, (window, editor) =>
+    {
+        OpenSlot(window, "Neck");
+        Pick(window, "long scarf");
+        WardrobeBox(window).IsChecked = false;
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(editor.DressUpShown);
+
+        OpenSlot(window, "Head");
+        Pick(window, "Nothing");
+
+        Assert.True(editor.DressUpShown);
+        Assert.True(WardrobeBox(window).IsChecked);
+        Assert.Equal("ClothingNeckScarf", editor.Outfit()!["neck"]);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task Opening_the_wardrobe_wears_what_was_tried_on_again() => OnWindow(TestForks.W, (window, editor) =>
+    {
+        OpenSlot(window, "Neck");
+        Pick(window, "long scarf");
+        Click(StripButton(window, "WardrobeBackButton"));
+        WardrobeBox(window).IsChecked = false;
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(editor.DressUpShown);
+
+        PressWardrobe(window);
+
+        Assert.True(editor.DressUpShown);
+        Assert.True(WardrobeBox(window).IsChecked);
+        Assert.Equal("ClothingNeckScarf", editor.Outfit()!["neck"]);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task Take_all_off_puts_nothing_in_every_slot_and_Reset_to_job_brings_the_job_back() => OnWindow(TestForks.W, (window, editor) =>
+    {
+        var file = editor.File!.ToYaml();
+        var slots = editor.WardrobeSlots();
+        Assert.True(slots.Count > 1);
+        Assert.Equal("ClothingHeadCap", editor.Outfit()!["head"]);
+
+        Click(StripButton(window, "TakeAllOffButton"));
+
+        Assert.Equal(slots.Order(), editor.DressUp.Keys.Order());
+        Assert.All(editor.DressUp.Values, v => Assert.Null(v));
+        Assert.Empty(editor.Outfit()!);
+        Assert.True(editor.DressUpShown);
+        Assert.True(WardrobeBox(window).IsVisible);
+        Assert.Equal($"Reset to job ({slots.Count})", StripButton(window, "ResetToJobButton").Content);
+        Assert.Equal($"Wardrobe ({slots.Count})", Find<Button>(window, "WardrobeButton").Content);
+        Assert.Contains("Head nothing", SideRows(window));
+        Assert.Equal(file, editor.File.ToYaml());
+
+        // Then one piece back on, to build an outfit up from nothing.
+        OpenSlot(window, "Neck");
+        Pick(window, "long scarf");
+        Assert.Equal(["neck"], editor.Outfit()!.Keys);
+
+        Click(StripButton(window, "ResetToJobButton"));
+
+        Assert.False(editor.HasDressUp);
+        Assert.Equal("ClothingHeadCap", editor.Outfit()!["head"]);
+        Assert.False(StripButton(window, "ResetToJobButton").IsEnabled);
+        Assert.Equal("Reset to job", StripButton(window, "ResetToJobButton").Content);
+        Assert.False(WardrobeBox(window).IsVisible);
+        // The Wardrobe stays open.
+        Assert.True(window.WardrobeOpen);
+        Assert.Equal(Wardrobe, window.ShownTab);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task Reset_to_job_leaves_the_box_hidden_after_the_wardrobe_is_closed() => OnWindow(TestForks.W, (window, editor) =>
+    {
+        OpenSlot(window, "Neck");
+        Pick(window, "long scarf");
+        Click(StripButton(window, "WardrobeBackButton"));
+        Assert.True(WardrobeBox(window).IsVisible);
+
+        PressWardrobe(window);
+        Click(StripButton(window, "ResetToJobButton"));
+        Click(StripButton(window, "WardrobeBackButton"));
+
+        Assert.False(WardrobeBox(window).IsVisible);
+        Assert.False(editor.Outfit()!.ContainsKey("neck"));
+        return Task.CompletedTask;
+    });
+
+    private static MenuItem SlotMenuItem(MainWindow window, string slotName, string header)
+    {
+        var row = Explorer(window).Items.OfType<TreeViewItem>().First(i => HeaderText(i).StartsWith(slotName + " ", StringComparison.Ordinal));
+        var menu = ((Panel)row.Header!).ContextMenu!;
+        menu.Open((Control)row.Header!);
+        Dispatcher.UIThread.RunJobs();
+        return menu.Items.OfType<MenuItem>().Single(m => (string?)m.Header == header);
+    }
+
+    private static void Choose(MenuItem item)
+    {
+        item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    [Fact]
+    public Task A_slot_in_the_side_list_has_a_menu_to_reset_it_or_wear_nothing() => OnWindow(TestForks.W, (window, editor) =>
+    {
+        OpenSlot(window, "Neck");
+        Pick(window, "long scarf");
+        var headRow = Explorer(window).Items.OfType<TreeViewItem>().First(i => HeaderText(i).StartsWith("Head ", StringComparison.Ordinal));
+        Assert.Equal(["Reset to job", "Wear nothing"], ((Panel)headRow.Header!).ContextMenu!.Items.OfType<MenuItem>().Select(m => (string?)m.Header));
+
+        // Reset is only for a slot that was changed.
+        Assert.False(SlotMenuItem(window, "Head", "Reset to job").IsEnabled);
+        Assert.True(SlotMenuItem(window, "Neck", "Reset to job").IsEnabled);
+
+        Choose(SlotMenuItem(window, "Head", "Wear nothing"));
+        Assert.Null(editor.DressUp["head"]);
+        Assert.False(editor.Outfit()!.ContainsKey("head"));
+        Assert.Contains("Head nothing", SideRows(window));
+        // The slot that was open is as it was.
+        Assert.Equal("Wardrobe: Neck", Find<TextBlock>(window, "InspectorTitle").Text);
+
+        Choose(SlotMenuItem(window, "Head", "Reset to job"));
+        Assert.False(editor.DressUp.ContainsKey("head"));
+        Assert.Equal("ClothingHeadCap", editor.Outfit()!["head"]);
+
+        Choose(SlotMenuItem(window, "Neck", "Reset to job"));
+        Assert.False(editor.HasDressUp);
+        Assert.False(WardrobeBox(window).IsVisible);
         return Task.CompletedTask;
     });
 
@@ -268,15 +518,15 @@ public class WardrobeTabTests
         Assert.DoesNotContain("*", window.Title);
         Assert.Equal(file, editor.File!.ToYaml());
 
-        var reset = InPage<Button>(window).Single(b => (string?)b.Content == "Reset all (1)");
+        var reset = StripButton(window, "ResetToJobButton");
+        Assert.Equal("Reset to job (1)", reset.Content);
         Assert.True(reset.IsEnabled);
-        reset.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Dispatcher.UIThread.RunJobs();
+        Click(reset);
 
         Assert.False(editor.HasDressUp);
         Assert.False(editor.Outfit()!.ContainsKey("neck"));
         Assert.Equal("Wardrobe", TabTitle(window));
-        Assert.False(InPage<Button>(window).Single(b => (string?)b.Content == "Reset all (0)").IsEnabled);
+        Assert.False(StripButton(window, "ResetToJobButton").IsEnabled);
         return Task.CompletedTask;
     });
 
@@ -323,7 +573,7 @@ public class WardrobeTabTests
         Pick(window, "paper hat");
 
         Assert.Equal("ClothingHeadPaper", editor.Outfit()!["head"]);
-        Assert.Contains(InPage<TextBlock>(window), t => t.Text == "The paper hat has no picture for this slot on this body, so nothing is drawn.");
+        Assert.True(NoteShown(window, "No picture of the paper hat for this body, so nothing is drawn."));
         return Task.CompletedTask;
     });
 
@@ -338,7 +588,7 @@ public class WardrobeTabTests
         Assert.False(editor.Outfit()!.ContainsKey("back"));
         Assert.False(editor.HasDressUp);
         Assert.Equal("Wardrobe", TabTitle(window));
-        Assert.Contains(InPage<TextBlock>(window), t => t.Text == "The pictures of the tall backpack could not be downloaded, so the slot is as it was. No network." && t.IsVisible);
+        Assert.True(NoteShown(window, "The pictures of the tall backpack could not be downloaded, so the slot is as it was. No network."));
         Assert.Equal("From the job (nothing)", ((WardrobeRow)Grid(window).SelectedItem!).Name);
         return Task.CompletedTask;
     });
@@ -519,8 +769,7 @@ public class WardrobeTabTests
         Assert.True(editor.HasDressUp);
         Assert.Equal(file, editor.File.ToYaml());
 
-        InPage<Button>(window).Single(b => (string?)b.Content == "Reset all (1)").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Dispatcher.UIThread.RunJobs();
+        Click(StripButton(window, "ResetToJobButton"));
         Assert.False(editor.HasDressUp);
 
         // The only step is still the name: the undo button, the file and the title are as the name left them.

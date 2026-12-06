@@ -104,6 +104,8 @@
                 <TextBlock Classes="title" Text="Preview" Margin="0,0,6,0" />
                 <CheckBox Name="ClothesBox" Content="Clothes" IsChecked="True" FontSize="11" MinHeight="18"
                           IsCheckedChanged="OnClothesToggled" ToolTip.Tip="Dress the character as the lobby does" />
+                <CheckBox Name="WardrobeBox" Content="Wardrobe" IsChecked="False" IsVisible="False" FontSize="11" MinHeight="18"
+                          IsCheckedChanged="OnWardrobeBoxToggled" ToolTip.Tip="Show clothes tried on in Wardrobe in the preview and pictures (never saved to the character)" />
               </StackPanel>
             </DockPanel>
           </Border>
@@ -298,6 +300,24 @@
                   </DataGrid>
                 </DockPanel>
                 <DockPanel Name="WardrobePanel">
+                  <!-- One strip for what the page is, and what can be done to every slot at once. -->
+                  <Border Name="WardrobeStrip" Classes="banner" DockPanel.Dock="Top" Padding="6,3">
+                    <DockPanel>
+                      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" Margin="8,0,0,0" VerticalAlignment="Center">
+                        <StackPanel Name="WardrobePresetsHost" Orientation="Horizontal" Spacing="4" />
+                        <Button Name="TakeAllOffButton" Classes="small" Content="Take all off" Click="OnTakeAllOff"
+                                ToolTip.Tip="Every slot wears nothing, to build an outfit from scratch" />
+                        <Button Name="ResetToJobButton" Classes="small" Content="Reset to job" Click="OnResetToJob"
+                                ToolTip.Tip="Every slot wears the job's outfit again" />
+                        <Button Name="WardrobeBackButton" Classes="small primary" Content="Back to editor" Click="OnWardrobeMode"
+                                ToolTip.Tip="Leave the wardrobe; what was tried on is kept" />
+                      </StackPanel>
+                      <TextBlock Name="WardrobeStripText" Classes="warning" Text="Dress-up preview (not saved to character)"
+                                 FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Name="WardrobeStripNote" Classes="hint" Margin="8,0,0,0" VerticalAlignment="Center"
+                                 TextTrimming="CharacterEllipsis" IsVisible="False" />
+                    </DockPanel>
+                  </Border>
                   <Border Classes="filterbar" DockPanel.Dock="Top">
                     <Grid ColumnSpacing="8">
                       <Grid.ColumnDefinitions>

@@ -61,9 +61,22 @@ public class ScreenshotTests
         // PAPERDOLL_SCREENSHOT_JOB dresses the preview for a job.
         if (Environment.GetEnvironmentVariable("PAPERDOLL_SCREENSHOT_JOB") is { } job)
             editor.PreviewJob = job;
-        // PAPERDOLL_SCREENSHOT_WARDROBE=1 opens the Wardrobe tab (dress-up on).
-        if (Environment.GetEnvironmentVariable("PAPERDOLL_SCREENSHOT_WARDROBE") == "1")
+        // PAPERDOLL_SCREENSHOT_WARDROBE=1 tries a hat, a scarf and a coat on and opens the Wardrobe;
+        // =worn tries them on and leaves the Wardrobe closed, the outfit on.
+        var wardrobe = Environment.GetEnvironmentVariable("PAPERDOLL_SCREENSHOT_WARDROBE");
+        if (wardrobe is "1" or "worn")
+        {
             editor.DressUpShown = true;
+            foreach (var (slot, word) in new[] { ("head", "hat"), ("neck", "scarf"), ("outerClothing", "coat") })
+            {
+                if (!editor.WardrobeSlots().Contains(slot))
+                    continue;
+                var items = editor.Wearables(slot);
+                var item = items.FirstOrDefault(i => i.Name.Contains(word, StringComparison.OrdinalIgnoreCase) && editor.Draws(i.Id, slot));
+                if (item.Id != null)
+                    await editor.WearAsync(slot, item.Id, editor.DressUpCleared, ct);
+            }
+        }
 
         // Not disposed: disposing the headless session never returns once the window has run
         // (seen with Avalonia 12.1), and its thread ends with the test process anyway.
@@ -77,6 +90,8 @@ public class ScreenshotTests
             window.ShowTechnicalDetails = Environment.GetEnvironmentVariable("PAPERDOLL_SCREENSHOT_TECH") == "1";
             window.Show();
             Dispatcher.UIThread.RunJobs();
+            if (wardrobe == "1")
+                window.ShowWardrobe(true);
             // PAPERDOLL_SCREENSHOT_PART selects a part ("Head/Hair/0"); PAPERDOLL_SCREENSHOT_TAB opens a tab by name ("Markings").
             var part = Environment.GetEnvironmentVariable("PAPERDOLL_SCREENSHOT_PART");
             var tab = Environment.GetEnvironmentVariable("PAPERDOLL_SCREENSHOT_TAB");
