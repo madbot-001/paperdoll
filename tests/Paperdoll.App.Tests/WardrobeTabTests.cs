@@ -264,14 +264,14 @@ public class WardrobeTabTests
         PressWardrobe(window);
         Dispatcher.UIThread.RunJobs();
         var strip = Find<Border>(window, "WardrobeStrip");
-        var buttons = Find<StackPanel>(window, "WardrobeStripButtons");
+        var buttons = Find<WrapPanel>(window, "WardrobeStripButtons");
         var text = Find<TextBlock>(window, "WardrobeStripText");
         Assert.True(strip.IsEffectivelyVisible);
         var origin = buttons.TranslatePoint(new Avalonia.Point(0, 0), strip)!.Value;
         Assert.True(origin.X >= 0 && origin.X + buttons.Bounds.Width <= strip.Bounds.Width, $"buttons {origin.X}+{buttons.Bounds.Width} in {strip.Bounds.Width}");
         Assert.True(text.Bounds.Width >= text.DesiredSize.Width);
-        // One strip row of words and buttons side by side, or two.
-        Assert.True(strip.Bounds.Height < 64, $"strip is {strip.Bounds.Height} high");
+        // One strip row of words and buttons side by side, or the buttons wrapped onto two lines under the words.
+        Assert.True(strip.Bounds.Height < 84, $"strip is {strip.Bounds.Height} high");
         return Task.CompletedTask;
     }, width, height);
 

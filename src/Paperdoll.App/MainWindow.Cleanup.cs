@@ -54,7 +54,7 @@ public partial class MainWindow
         _tilePictures.Clear();
         DisposeAll(_speciesPictures.Values);
         _speciesPictures.Clear();
-        _iconTimer?.Stop();
+        _iconWait?.Cancel();
         _iconCancel?.Cancel();
         DisposeAll(_wardrobePictures.Values);
         _wardrobePictures.Clear();

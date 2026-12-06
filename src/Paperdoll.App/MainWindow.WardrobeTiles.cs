@@ -231,31 +231,35 @@ public partial class MainWindow
     }
 
     // Fetching the pictures of the tiles in view: a short wait after the view settles, then one batch.
-    private DispatcherTimer? _iconTimer;
+    private CancellationTokenSource? _iconWait;
     private CancellationTokenSource? _iconCancel;
     private bool _iconsBusy, _iconsAgain;
 
-    private void ScheduleWardrobeIcons()
+    // Each call starts the wait afresh, so a scroll in motion fetches nothing until it rests.
+    private async void ScheduleWardrobeIcons()
     {
         if (_session?.Look == null || !WardrobeTiles.IsVisible || _tab != EditorTab.Wardrobe)
             return;
-        if (_iconTimer == null)
+        _iconWait?.Cancel();
+        var wait = _iconWait = new CancellationTokenSource();
+        try
         {
-            _iconTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
-            _iconTimer.Tick += (_, _) =>
-            {
-                _iconTimer.Stop();
-                RunWardrobeIcons();
-            };
+            await Task.Delay(100, wait.Token);
         }
-        _iconTimer.Stop();
-        _iconTimer.Start();
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        if (_iconWait == wait)
+            _iconWait = null;
+        wait.Dispose();
+        RunWardrobeIcons();
     }
 
     /// <summary>Stops the pictures being fetched and the wait before they are: the slot, search or view changed.</summary>
     private void CancelWardrobeIcons()
     {
-        _iconTimer?.Stop();
+        _iconWait?.Cancel();
         _iconCancel?.Cancel();
     }
 

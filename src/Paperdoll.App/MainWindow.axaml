@@ -310,7 +310,7 @@
                                    TextTrimming="CharacterEllipsis" IsVisible="False" />
                       </Grid>
                       <!-- Beside the words when there is room, else under them (see OnWardrobeStripResized). -->
-                      <StackPanel Name="WardrobeStripButtons" Grid.Column="1" Orientation="Horizontal" Spacing="4" Margin="8,0,0,0" VerticalAlignment="Center">
+                      <WrapPanel Name="WardrobeStripButtons" Grid.Column="1" Orientation="Horizontal" ItemSpacing="4" LineSpacing="3" Margin="8,0,0,0" VerticalAlignment="Center">
                         <StackPanel Name="WardrobePresetsHost" Orientation="Horizontal" Spacing="4" />
                         <Button Name="TakeAllOffButton" Classes="small" Content="Take all off" Click="OnTakeAllOff"
                                 ToolTip.Tip="Every slot wears nothing, to build an outfit from scratch" />
@@ -318,7 +318,7 @@
                                 ToolTip.Tip="Every slot wears the job's outfit again" />
                         <Button Name="WardrobeBackButton" Classes="small primary" Content="Back to editor" Click="OnWardrobeMode"
                                 ToolTip.Tip="Leave the wardrobe; what was tried on is kept" />
-                      </StackPanel>
+                      </WrapPanel>
                     </Grid>
                   </Border>
                   <Border Classes="filterbar" DockPanel.Dock="Top">

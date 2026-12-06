@@ -92,6 +92,47 @@ public class ScreenshotTests
             Dispatcher.UIThread.RunJobs();
             if (wardrobe == "1")
                 window.ShowWardrobe(true);
+            // WSLOT opens a Wardrobe slot by the start of its row ("All slots", "Head"); WSEARCH types a search;
+            // WVIEW=list shows the table; WPROPS=1 ticks Show props & novelty; WCAT picks a category;
+            // WSET=<name> saves the outfit worn as a set; WPRESETS=1 opens the Presets menu.
+            if (wardrobe == "1")
+            {
+                Avalonia.Controls.Button View(string name) => Avalonia.Controls.ControlExtensions.FindControl<Avalonia.Controls.Button>(window, name)!;
+                if (Environment.GetEnvironmentVariable("PAPERDOLL_SCREENSHOT_WVIEW") == "list")
+                    View("WardrobeListButton").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+                if (Environment.GetEnvironmentVariable("PAPERDOLL_SCREENSHOT_WSLOT") is { } slotRow)
+                {
+                    var explorer = Avalonia.Controls.ControlExtensions.FindControl<Avalonia.Controls.TreeView>(window, "Explorer")!;
+                    explorer.SelectedItem = explorer.Items.OfType<Avalonia.Controls.TreeViewItem>()
+                        .First(i => string.Join(" ", ((Avalonia.Controls.Panel)i.Header!).Children.OfType<Avalonia.Controls.TextBlock>().Select(t => t.Text)).StartsWith(slotRow, StringComparison.Ordinal));
+                    Dispatcher.UIThread.RunJobs();
+                }
+                if (Environment.GetEnvironmentVariable("PAPERDOLL_SCREENSHOT_WPROPS") == "1")
+                    Avalonia.Controls.ControlExtensions.FindControl<Avalonia.Controls.CheckBox>(window, "WardrobePropsBox")!.IsChecked = true;
+                if (Environment.GetEnvironmentVariable("PAPERDOLL_SCREENSHOT_WCAT") is { } cat)
+                    Avalonia.Controls.ControlExtensions.FindControl<Avalonia.Controls.ComboBox>(window, "WardrobeCategory")!.SelectedItem = cat;
+                if (Environment.GetEnvironmentVariable("PAPERDOLL_SCREENSHOT_WSEARCH") is { } search)
+                    Avalonia.Controls.ControlExtensions.FindControl<Avalonia.Controls.TextBox>(window, "WardrobeFilter")!.Text = search;
+                // Lets the pictures of the tiles in view come.
+                for (var i = 0; i < 80; i++)
+                {
+                    Dispatcher.UIThread.RunJobs();
+                    AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+                    Thread.Sleep(50);
+                }
+                if (Environment.GetEnvironmentVariable("PAPERDOLL_SCREENSHOT_WSET") is { } setName)
+                    typeof(MainWindow).GetMethod("SaveWardrobeSet", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(window, [setName]);
+                if (Environment.GetEnvironmentVariable("PAPERDOLL_SCREENSHOT_WPRESETS") == "1")
+                {
+                    window.WardrobePresets.Flyout!.ShowAt(window.WardrobePresets);
+                    for (var i = 0; i < 10; i++)
+                    {
+                        Dispatcher.UIThread.RunJobs();
+                        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+                        Thread.Sleep(20);
+                    }
+                }
+            }
             // PAPERDOLL_SCREENSHOT_PART selects a part ("Head/Hair/0"); PAPERDOLL_SCREENSHOT_TAB opens a tab by name ("Markings").
             var part = Environment.GetEnvironmentVariable("PAPERDOLL_SCREENSHOT_PART");
             var tab = Environment.GetEnvironmentVariable("PAPERDOLL_SCREENSHOT_TAB");
