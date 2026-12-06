@@ -168,6 +168,20 @@ public partial class MainWindow
         return null;
     }
 
+    // The buttons sit at the right of the words when both fit on one line, else on a line of their
+    // own under them, so nothing is cut off in a narrow pane.
+    private void OnWardrobeStripResized(object? sender, SizeChangedEventArgs e)
+    {
+        WardrobeStripButtons.Measure(Size.Infinity);
+        WardrobeStripText.Measure(Size.Infinity);
+        var oneLine = WardrobeStripText.DesiredSize.Width + WardrobeStripButtons.DesiredSize.Width + 40 <= e.NewSize.Width;
+        Grid.SetRow(WardrobeStripButtons, oneLine ? 0 : 1);
+        Grid.SetColumn(WardrobeStripButtons, oneLine ? 1 : 0);
+        Grid.SetColumnSpan(WardrobeStripButtons, oneLine ? 1 : 2);
+        WardrobeStripButtons.Margin = oneLine ? new Thickness(8, 0, 0, 0) : new Thickness(0, 3, 0, 0);
+        WardrobeStripButtons.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right;
+    }
+
     // Brings the strip up to date: the count on Reset to job, and the note for the open slot.
     private void ShowWardrobeStrip()
     {

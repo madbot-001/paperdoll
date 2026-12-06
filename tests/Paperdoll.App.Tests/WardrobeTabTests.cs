@@ -1,6 +1,8 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Paperdoll.App.Controls;
 using Paperdoll.Core.Tests;
 using static Paperdoll.App.EditorTab;
@@ -247,6 +249,28 @@ public class WardrobeTabTests
         Assert.Equal("Wardrobe", box.Content);
         return Task.CompletedTask;
     });
+
+    // The strip's words and buttons fit the pane at both sizes: side by side when there is room,
+    // else the buttons under the words.
+    [Theory]
+    [InlineData(1100, 720)]
+    [InlineData(900, 600)]
+    [InlineData(1500, 900)]
+    public Task The_strip_shows_all_its_buttons_inside_the_pane(int width, int height) => TabTests.OnWindow(TestForks.W, (window, _) =>
+    {
+        PressWardrobe(window);
+        Dispatcher.UIThread.RunJobs();
+        var strip = Find<Border>(window, "WardrobeStrip");
+        var buttons = Find<StackPanel>(window, "WardrobeStripButtons");
+        var text = Find<TextBlock>(window, "WardrobeStripText");
+        Assert.True(strip.IsEffectivelyVisible);
+        var origin = buttons.TranslatePoint(new Avalonia.Point(0, 0), strip)!.Value;
+        Assert.True(origin.X >= 0 && origin.X + buttons.Bounds.Width <= strip.Bounds.Width, $"buttons {origin.X}+{buttons.Bounds.Width} in {strip.Bounds.Width}");
+        Assert.True(text.Bounds.Width >= text.DesiredSize.Width);
+        // One strip row of words and buttons side by side, or two.
+        Assert.True(strip.Bounds.Height < 64, $"strip is {strip.Bounds.Height} high");
+        return Task.CompletedTask;
+    }, width, height);
 
     [Fact]
     public Task Back_to_editor_returns_to_the_tab_that_was_open_and_the_outfit_stays_on_while_editing() => OnWindow(TestForks.W, (window, editor) =>
