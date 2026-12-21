@@ -1,7 +1,9 @@
 using Avalonia.Controls;
+using Avalonia.Platform.Storage;
 using Paperdoll.App.Preview;
 using Paperdoll.Core.Editing;
 using Paperdoll.Core.Forks;
+using Paperdoll.Core.Lighting;
 using Paperdoll.Core.Rooms;
 
 namespace Paperdoll.App;
@@ -28,8 +30,8 @@ public partial class MainWindow
     // The room last chosen for a job of a fork, so the choice is not worked out at every frame.
     private (ForkContent Content, string? Job, Room Room)? _roomChosen;
 
-    // What a room is drawn for: the fork as read and the room.
-    private readonly record struct RoomKey(ForkContent Content, string Room);
+    // What a room is drawn for: the fork as read, the room and the lighting mood.
+    private readonly record struct RoomKey(ForkContent Content, string Room, RoomMood Mood);
 
     // The last room drawn, evenly lit and, when a light shines in it, lit. It is shown only while
     // it is the room the preview wants. Its pictures are this window's: they go when another room
@@ -59,6 +61,10 @@ public partial class MainWindow
         FloorBox.SelectedIndex = Array.IndexOf(FloorChoices, FloorShown());
         LightingBox.IsChecked = _settings.Lighting;
         LightingBox.IsEnabled = FloorShown() == FloorMode.DemoRoom;
+        if (MoodBox.ItemsSource == null)
+            MoodBox.ItemsSource = RoomMoods.All.Select(RoomMoods.Label).ToList();
+        MoodBox.SelectedIndex = Array.IndexOf(RoomMoods.All, MoodShown());
+        MoodBox.IsEnabled = FloorShown() == FloorMode.DemoRoom && _settings.Lighting;
         ShowRoomChoices();
         _refreshing = wasRefreshing;
     }
@@ -73,13 +79,16 @@ public partial class MainWindow
         RoomBox.ItemsSource = _roomChoices.Select(r => r.Name).Prepend("By job").ToList();
         RoomBox.SelectedIndex = _roomChoices.FindIndex(r => r.Id == _settings.Room) + 1;
         RoomBox.IsEnabled = FloorShown() == FloorMode.DemoRoom;
-        RoomLabel.IsVisible = RoomBox.IsVisible = _roomChoices.Count > 1;
+        RoomPickerPanel.IsVisible = RoomLabel.IsVisible = RoomBox.IsVisible = _roomChoices.Count > 1;
         DemoRoomControls.IsVisible = FloorShown() == FloorMode.DemoRoom;
         _refreshing = wasRefreshing;
     }
 
     // The floor chosen; a value no longer offered, from older settings, is plain plates.
     private FloorMode FloorShown() => _settings.Floor is FloorMode.DemoRoom or FloorMode.Blank ? _settings.Floor : FloorMode.Plain;
+
+    // The lighting mood chosen; an unknown value, from hand-edited settings, is Normal.
+    private RoomMood MoodShown() => RoomMoods.Normalize(_settings.RoomMood);
 
     private void OnFloorChosen(object? sender, SelectionChangedEventArgs e)
     {
@@ -91,7 +100,60 @@ public partial class MainWindow
         _roomEnded = null;
         ForgetRoomFiles();
         LightingBox.IsEnabled = FloorShown() == FloorMode.DemoRoom;
+        MoodBox.IsEnabled = FloorShown() == FloorMode.DemoRoom && _settings.Lighting;
         ShowRoomChoices();
+        ShowFloorChange();
+    }
+
+    private void OnMoodChosen(object? sender, SelectionChangedEventArgs e)
+    {
+        if (_refreshing || MoodBox.SelectedIndex < 0 || MoodBox.SelectedIndex >= RoomMoods.All.Length)
+            return;
+        var mood = RoomMoods.All[MoodBox.SelectedIndex];
+        if (mood == MoodShown())
+            return;
+        _settings = _settings with { RoomMood = mood };
+        SaveSettings();
+        ShowFloorChange();
+    }
+
+    private async void OnOpenRoomsFolder(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        try
+        {
+            Directory.CreateDirectory(_roomsFolder);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            SetStatus($"Could not create {_roomsFolder}: {ex.Message}");
+            return;
+        }
+        try
+        {
+            if (GetTopLevel(this)?.Launcher is not { } launcher
+                || !await launcher.LaunchDirectoryInfoAsync(new DirectoryInfo(_roomsFolder)))
+                SetStatus($"Could not open {_roomsFolder}.");
+        }
+        catch (Exception ex)
+        {
+            SetStatus($"Could not open {_roomsFolder}: {ex.Message}");
+        }
+    }
+
+    private void OnReloadRooms(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => ReloadRooms();
+
+    private void ReloadRooms()
+    {
+        _roomCancel?.Cancel();
+        _roomEnded = null;
+        ForgetRoomFiles();
+        KeepRoom(null);
+        ShowRoomChoices();
+        var catalog = Rooms();
+        var count = catalog.Rooms.Count;
+        SetStatus(catalog.Problems.Count > 0
+            ? $"Reloaded {count} {(count == 1 ? "room" : "rooms")} ({catalog.Problems.Count} {(catalog.Problems.Count == 1 ? "problem" : "problems")} in Messages)."
+            : $"Reloaded {count} {(count == 1 ? "room" : "rooms")}.");
         ShowFloorChange();
     }
 
@@ -165,7 +227,7 @@ public partial class MainWindow
             ShowFloorNote(null, false);
             return null;
         }
-        var key = new RoomKey(content, room.Id);
+        var key = new RoomKey(content, room.Id, MoodShown());
         if (_roomEnded is { } ended && ended.Key == key)
         {
             ShowFloorNote(ended.Note, true);
@@ -204,7 +266,7 @@ public partial class MainWindow
         {
             var scene = await session.RoomAsync(room, cancel.Token);
             // Drawn once each way, away from the window's thread; every frame after reuses the pictures.
-            var (picture, lit) = await Task.Run(() => (scene.Paint(FloorCanvas.Plate), scene.Light == null ? null : scene.Paint(FloorCanvas.Plate, lit: true)), cancel.Token);
+            var (picture, lit) = await Task.Run(() => (scene.Paint(FloorCanvas.Plate), scene.Light == null ? null : scene.Paint(FloorCanvas.Plate, lit: true, mood: key.Mood)), cancel.Token);
             if (cancel.IsCancellationRequested || _roomClosed)
             {
                 picture.Dispose();
@@ -279,7 +341,7 @@ public partial class MainWindow
         if (WantedRoom() is not { } room)
             return [];
         var lines = Rooms().Problems.Select(p => $"Demo room: {p}").ToList();
-        var key = new RoomKey(_session!.Content!, room.Id);
+        var key = new RoomKey(_session!.Content!, room.Id, MoodShown());
         if (_roomEnded is { } ended && ended.Key == key)
             lines.Add($"Floor: {ended.Problem} The preview shows plain plates instead.");
         if (_settings.Lighting && _room is { } shown && shown.Key == key && shown.Scene.LightProblem is { } problem)
@@ -299,6 +361,7 @@ public partial class MainWindow
         if (_refreshing || LightingBox.IsChecked == _settings.Lighting)
             return;
         _settings = _settings with { Lighting = LightingBox.IsChecked == true };
+        MoodBox.IsEnabled = FloorShown() == FloorMode.DemoRoom && _settings.Lighting;
         SaveSettings();
         ShowFloorChange();
     }

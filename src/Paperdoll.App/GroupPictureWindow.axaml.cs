@@ -54,6 +54,8 @@ public partial class GroupPictureWindow : Window
         _remember = remember;
         if (!Enum.IsDefined(options.Background) || options.Background == ShareBackground.Room)
             options = options with { Background = ShareBackground.Floor };
+        if (!Enum.IsDefined(options.Mood))
+            options = options with { Mood = Core.Lighting.RoomMood.Normal };
         _options = options;
         Title = $"Group Picture - {session.Fork?.Name}";
         _jobs = session.Content!.Outfits.SelectableJobs()
@@ -392,6 +394,7 @@ public partial class GroupPictureWindow : Window
             Room = ChosenRoom()?.Id,
             RoomTiles = RoomViews[Math.Max(0, RoomShownBox.SelectedIndex)],
             Lit = LightingBox.IsChecked == true,
+            Mood = RoomMoods.All[Math.Max(0, MoodBox.SelectedIndex)],
             Spacing = Spacings[Math.Max(0, SpacingBox.SelectedIndex)],
             WrapAfter = GroupOptions.WrapChoices[Math.Max(0, WrapBox.SelectedIndex)],
             Zoom = Zooms[Math.Max(0, SizeBox.SelectedIndex)],

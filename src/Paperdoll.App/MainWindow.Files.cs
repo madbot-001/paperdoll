@@ -78,6 +78,9 @@ public sealed record AppSettings
 
     /// <summary>Colour palettes saved from the colour sliders, kept here and never in a character file.</summary>
     public List<Core.Editing.SavedColorPalette> ColorPalettes { get; init; } = [];
+
+    /// <summary>The lighting mood applied when the demo room is lit.</summary>
+    public Core.Lighting.RoomMood RoomMood { get; init; } = Core.Lighting.RoomMood.Normal;
 }
 
 public sealed record MatchedServer(string Name, string Commit);

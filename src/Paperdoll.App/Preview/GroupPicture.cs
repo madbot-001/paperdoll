@@ -33,9 +33,10 @@ public enum GroupSpacing
 /// <param name="RoomTiles">How much of the demo room shows: the whole room (<see cref="ShareOptions.WholeRoom"/>), or 0 close round the cast.</param>
 /// <param name="Lit">Whether the demo room's lights light it.</param>
 /// <param name="Room">The id of the demo room; null, or one no longer there, is the first character's job's room.</param>
+/// <param name="Mood">The lighting mood applied when the demo room is lit.</param>
 public sealed record GroupOptions(GroupLayout Layout = GroupLayout.Lineup, GroupSpacing Spacing = GroupSpacing.Normal, int WrapAfter = 0,
     ShareBackground Background = ShareBackground.Floor, int Zoom = 4, bool Names = true, bool Credit = true, int RoomTiles = ShareOptions.WholeRoom, bool Lit = true,
-    string? Room = null)
+    string? Room = null, Core.Lighting.RoomMood Mood = Core.Lighting.RoomMood.Normal)
 {
     /// <summary>The row lengths offered; 0 is one row.</summary>
     public static readonly int[] WrapChoices = [0, 4, 5, 6, 8];

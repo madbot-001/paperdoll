@@ -55,18 +55,21 @@
           <ComboBox Name="WrapBox" Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch" Margin="0,3,0,0" SelectionChanged="OnSelectionChanged"
                     ToolTip.Tip="How many characters stand in a row before the next row begins" />
         </Grid>
-        <Grid Name="RoomPanel" ColumnDefinitions="64,*" RowDefinitions="Auto,Auto,Auto,Auto" Margin="0,2,0,0" IsVisible="False">
+        <Grid Name="RoomPanel" ColumnDefinitions="64,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" Margin="0,2,0,0" IsVisible="False">
           <TextBlock Name="RoomLabel" Classes="hint" Text="Room" VerticalAlignment="Center" />
           <ComboBox Name="RoomBox" Grid.Column="1" HorizontalAlignment="Stretch" SelectionChanged="OnSelectionChanged" />
           <TextBlock Grid.Row="1" Classes="hint" Text="Shown" VerticalAlignment="Center" />
           <ComboBox Name="RoomShownBox" Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch" Margin="0,3,0,0" SelectionChanged="OnSelectionChanged" />
           <DockPanel Grid.Row="2" Grid.Column="1" Margin="0,3,0,0">
-            <Button Name="ResetPlacesButton" DockPanel.Dock="Right" Classes="small" Content="Reset positions" Click="OnResetPlaces"
-                    ToolTip.Tip="Put everyone back in an open group near the middle of the room" />
-            <CheckBox Name="LightingBox" Content="Lighting" IsCheckedChanged="OnOptionChanged"
+            <CheckBox Name="LightingBox" DockPanel.Dock="Left" Content="Lighting" Margin="0,0,6,0" IsCheckedChanged="OnOptionChanged"
                       ToolTip.Tip="Light the room and the characters by the room's own lamps, as in the game" />
+            <ComboBox Name="MoodBox" MinHeight="18" Height="18" Padding="4,0" FontSize="11" HorizontalAlignment="Stretch"
+                      SelectionChanged="OnSelectionChanged" ToolTip.Tip="Lighting mood for the lit demo room" />
           </DockPanel>
-          <TextBlock Grid.Row="3" Grid.ColumnSpan="2" Classes="hint" TextWrapping="Wrap" Margin="0,3,0,0"
+          <Button Name="ResetPlacesButton" Grid.Row="3" Grid.Column="1" Classes="small" Content="Reset positions" Click="OnResetPlaces"
+                  HorizontalAlignment="Left" Margin="0,3,0,0"
+                  ToolTip.Tip="Put everyone back in an open group near the middle of the room" />
+          <TextBlock Grid.Row="4" Grid.ColumnSpan="2" Classes="hint" TextWrapping="Wrap" Margin="0,3,0,0"
                      Text="Click a character to pick it, click a tile or drag to move it, right-click or scroll to turn. Hold Shift for half squares." />
         </Grid>
         <Grid ColumnDefinitions="64,*" Margin="0,3,0,0">

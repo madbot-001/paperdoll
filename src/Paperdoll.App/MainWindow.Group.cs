@@ -19,7 +19,7 @@ public partial class MainWindow
             {
                 _settings = _settings with { GroupPicture = options };
                 SaveSettings();
-            }, Rooms()).ShowDialog(this);
+            }, Core.Rooms.RoomCatalog.Load(_roomsFolder)).ShowDialog(this);
         }
         catch (Exception ex)
         {

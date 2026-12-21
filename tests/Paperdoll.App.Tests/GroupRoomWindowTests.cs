@@ -8,6 +8,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Paperdoll.App.Preview;
 using Paperdoll.Core.Editing;
+using Paperdoll.Core.Lighting;
 using Paperdoll.Core.Rendering;
 using Paperdoll.Core.Rooms;
 using Paperdoll.Core.Tests;
@@ -439,6 +440,74 @@ public class GroupRoomWindowTests
         window.MouseUp(eastSeat, MouseButton.Left);
         Dispatcher.UIThread.RunJobs();
         Assert.Equal((new Vector2(2.5f, 2.5f), Direction.North), (window.Cast[0].Place!.Value, window.Cast[0].Facing));
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task Mood_box_tracks_demo_room_and_lighting_and_relights_the_group_room() => InRoom((window, _) =>
+    {
+        var moodBox = Find<ComboBox>(window, "MoodBox");
+        var lightingBox = Find<CheckBox>(window, "LightingBox");
+        var areaField = typeof(GroupPictureWindow).GetField("_roomArea", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        SKBitmap? Area() => areaField.GetValue(window) is { } area ? (SKBitmap?)area.GetType().GetField("Item6")!.GetValue(area) : null;
+
+        Assert.True(moodBox.IsEffectivelyVisible);
+        Assert.True(moodBox.IsEnabled);
+        Assert.Equal("Normal", moodBox.SelectedItem);
+        var normalArea = Area()!;
+        var normalPixel = At(window, 0.5f, 2.5f);
+
+        // Changing mood disposes the old baked area, updates options and re-lights the room.
+        moodBox.SelectedItem = "Red alert";
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(RoomMood.RedAlert, window.Options.Mood);
+        Assert.Equal(IntPtr.Zero, normalArea.Handle);
+        Assert.NotEqual(normalPixel, At(window, 0.5f, 2.5f));
+
+        // Turning off lighting disables mood; switching to lineup hides RoomPanel.
+        lightingBox.IsChecked = false;
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(moodBox.IsEnabled);
+        lightingBox.IsChecked = true;
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(moodBox.IsEnabled);
+
+        Find<RadioButton>(window, "LineupButton").IsChecked = true;
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(moodBox.IsEnabled);
+        return Task.CompletedTask;
+    }, new RoomCatalog(new Dictionary<string, Room> { ["bar"] = Room.TryParse(TestRooms.LitRoom, out _)! }, []),
+        new GroupOptions(Layout: GroupLayout.DemoRoom, Zoom: 2, Names: false, Credit: true, Lit: true));
+
+    [Fact]
+    public Task Opening_group_picture_from_main_window_reads_newly_added_rooms() => TabTests.OnWindow(TestRooms.Fork, (window, _) =>
+    {
+        var folder = Path.Combine(TestData.Directory, "group-reload-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, "bar.yml"), TestRooms.Room);
+        typeof(MainWindow).GetField("_roomsFolder", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(window, folder);
+
+        // Prime MainWindow's cached _rooms before adding a second room.
+        window.FindControl<ComboBox>("FloorBox")!.SelectedIndex = DemoRoomTests.RoomItem;
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(window.FindControl<ComboBox>("RoomBox")!.IsVisible);
+
+        File.WriteAllText(Path.Combine(folder, "lounge.yml"), TestRooms.Room
+            .Replace("id: bar", "id: lounge", StringComparison.Ordinal)
+            .Replace("name: Test bar", "name: Lounge", StringComparison.Ordinal));
+
+        typeof(MainWindow).GetMethod("OnGroupPicture", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+            .Invoke(window, [null, new Avalonia.Interactivity.RoutedEventArgs()]);
+        Dispatcher.UIThread.RunJobs();
+        var group = window.OwnedWindows.OfType<GroupPictureWindow>().Single();
+        try
+        {
+            Assert.Equal(["Lounge", "Test bar"], group.FindControl<ComboBox>("RoomBox")!.ItemsSource!.Cast<string>());
+        }
+        finally
+        {
+            group.Close();
+        }
         return Task.CompletedTask;
     });
 }

@@ -1,4 +1,6 @@
 using System.Numerics;
+using System.Reflection;
+using Paperdoll.Core.Lighting;
 using Paperdoll.Core.Rendering;
 using Paperdoll.Core.Rooms;
 using SkiaSharp;
@@ -146,5 +148,32 @@ public class GroupRoomTests
         Assert.Equal(scene.Extent().MaxX + 3, picture.Extent.MaxX);
         Assert.Equal(Magenta, At(picture, scene.Extent().MaxX + 2.5f, 1.5f));
         picture.Picture.Dispose();
+    }
+
+    [Fact]
+    public async Task Switching_moods_in_PaintGroup_invalidates_and_disposes_cached_floor_and_lit_entities()
+    {
+        using var kept = await Scene(TestRooms.LitRoom);
+        using var fresh = await Scene(TestRooms.LitRoom.Replace("name: Lit bar", "name: Lit bar fresh"));
+        using var doll = TestRooms.Wearing("GlowVest");
+        PlacedCharacter[] cast = [new(doll, 1, 1, new Vector2(1.5f, 1.5f))];
+
+        using var normal = kept.PaintGroup(SKColors.Black, cast, lit: true, zoom: 2, mood: RoomMood.Normal).Picture;
+        var floorField = typeof(RoomScene).GetField("_floor", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        var litItemsField = typeof(RoomScene).GetField("_litItems", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        var floorNormal = (SKImage)floorField.GetValue(kept)!.GetType().GetField("Item4")!.GetValue(floorField.GetValue(kept))!;
+        var litItemsNormal = ((System.Collections.IDictionary)litItemsField.GetValue(kept)!).Values.Cast<object?>()
+            .Where(v => v != null)
+            .Select(v => (SKImage)v!.GetType().GetField("Item1")!.GetValue(v)!)
+            .ToList();
+        Assert.NotEmpty(litItemsNormal);
+
+        using var redKept = kept.PaintGroup(SKColors.Black, cast, lit: true, zoom: 2, mood: RoomMood.RedAlert).Picture;
+        using var redFresh = fresh.PaintGroup(SKColors.Black, cast, lit: true, zoom: 2, mood: RoomMood.RedAlert).Picture;
+
+        Assert.Equal(IntPtr.Zero, floorNormal.Handle);
+        Assert.All(litItemsNormal, img => Assert.Equal(IntPtr.Zero, img.Handle));
+        Assert.Equal(redFresh.Bytes, redKept.Bytes);
+        Assert.NotEqual(normal.Bytes, redKept.Bytes);
     }
 }
