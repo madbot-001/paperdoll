@@ -13,7 +13,7 @@ Import button takes.
 sprite's `meta.json` there names its authors), and so is the picture.</sub>
 
 Species, markings, colours, loadouts and traits are read from each fork's own repository, so the
-choices match that fork. Wisden and Delta-V get the most attention, then upstream. Fork > Match
+choices match that fork. Wizden and Delta-V get the most attention, then upstream. Fork > Match
 a Server loads the exact version a server runs, read from its public info page, since servers
 often lag behind a fork's newest code.
 
@@ -31,7 +31,7 @@ Paperdoll only downloads game data. Your characters stay on your computer: nothi
 shared, and it never reads other players' characters.
 
 It's early. Most forks can be downloaded, previewed from all four sides, edited and exported:
-Delta-V upstream and others on the new appearance model, and Goob, Frontier, Starlight
+Delta-V, upstream and others on the new appearance model, and Goob, Frontier, Starlight
 and others still on the old one, where characters are saved in the old shape those forks expect.
 Einstein Engines, Misfits and RMC-14 aren't supported yet.
 
