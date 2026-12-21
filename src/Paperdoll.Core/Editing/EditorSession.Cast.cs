@@ -138,15 +138,29 @@ public sealed partial class EditorSession
         RequireContent().Outfits.LoadoutFor(job, member.Look.Species, member.File.Loadouts.GetValueOrDefault(OutfitCatalog.RoleFor(job)));
 
     /// <summary>A cast member facing its way, as the preview would draw it. The caller disposes it.</summary>
-    public SKBitmap RenderCast(CastMember member)
+    /// <param name="seconds">How far into their animations animated sprites are.</param>
+    public SKBitmap RenderCast(CastMember member, double seconds = 0)
     {
         if (CastEntity(member) is { } entity)
-            return Renderer!.RenderEntity(entity, member.Facing);
+            return Renderer!.RenderEntity(entity, member.Facing, seconds);
         var outfit = CastOutfit(member);
         var tints = Fork!.Extras.HasFlag(ProfileExtras.ItemCustomization) && outfit != null && member.Job is { } job
             ? OutfitTints(member.File, job, CastLoadout(member, job), outfit)
             : null;
-        return Renderer!.Render(member.Look, member.Facing, outfit, 0, tints);
+        return Renderer!.Render(member.Look, member.Facing, outfit, seconds, tints);
+    }
+
+    /// <summary>
+    /// When a group picture of the cast changes as their animated sprites play, each member facing
+    /// its way, all playing together; <see cref="AnimationTimeline.Still"/> when nothing moves.
+    /// </summary>
+    public AnimationTimeline CastTimeline(IEnumerable<CastMember> cast)
+    {
+        if (Renderer == null)
+            return AnimationTimeline.Still;
+        return AnimationTimeline.From(cast.SelectMany(member => CastEntity(member) is { } entity
+            ? Renderer.EntityFrameDelays(entity, member.Facing)
+            : Renderer.FrameDelays(member.Look, member.Facing, CastOutfit(member))).ToList());
     }
 
     /// <summary>The size a cast member is drawn at, as <see cref="SpriteScale"/>.</summary>

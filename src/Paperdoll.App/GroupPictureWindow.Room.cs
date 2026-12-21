@@ -472,7 +472,7 @@ public partial class GroupPictureWindow
         if (facing == member.Facing)
             return;
         member = member with { Facing = facing };
-        var drawn = _session.RenderCast(member);
+        var drawn = _session.RenderCast(member, _seconds);
         sprite.Dispose();
         _cast[index] = (member, drawn);
         if (_drag is { } drag && drag.Index == index)
@@ -522,7 +522,7 @@ public partial class GroupPictureWindow
             return;
         var (member, sprite) = _cast[index];
         member = member with { Facing = facing };
-        var drawn = _session.RenderCast(member);
+        var drawn = _session.RenderCast(member, _seconds);
         sprite.Dispose();
         _cast[index] = (member, drawn);
         RefreshList(CastList.SelectedIndex);

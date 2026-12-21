@@ -277,6 +277,33 @@
   <Style Selector="Slider.color:focus-visible /template/ Border#track">
     <Setter Property="BorderBrush" Value="{StaticResource HoverLineBrush}" />
   </Style>
+  <!-- Frame scrubbers: a thin sunken track with a narrow steel thumb, a step per frame. -->
+  <Style Selector="Slider.scrub">
+    <Setter Property="MinHeight" Value="16" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Grid Background="Transparent">
+          <Border Name="track" Height="4" Margin="3,0" VerticalAlignment="Center" Background="{StaticResource FieldBrush}"
+                  BorderBrush="{StaticResource LineBrush}" BorderThickness="1" />
+          <Track Name="PART_Track" Orientation="Horizontal"
+                 Minimum="{TemplateBinding Minimum}" Maximum="{TemplateBinding Maximum}"
+                 Value="{TemplateBinding Value, Mode=TwoWay}"
+                 IsDirectionReversed="{TemplateBinding IsDirectionReversed}">
+            <Thumb Name="thumb" Width="7" Height="14">
+              <Thumb.Template>
+                <ControlTemplate>
+                  <Border Background="#AEB7C2" BorderBrush="#1B1F24" BorderThickness="1" />
+                </ControlTemplate>
+              </Thumb.Template>
+            </Thumb>
+          </Track>
+        </Grid>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Slider.scrub:focus-visible /template/ Border#track">
+    <Setter Property="BorderBrush" Value="{StaticResource HoverLineBrush}" />
+  </Style>
 
   <Style Selector="ListBox">
     <Setter Property="Background" Value="{StaticResource FieldBrush}" />

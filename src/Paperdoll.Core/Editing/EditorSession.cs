@@ -1163,6 +1163,25 @@ public sealed partial class EditorSession : IAsyncDisposable
         return Facings.Any(d => Renderer!.IsAnimated(Look!, d, outfit));
     }
 
+    /// <summary>
+    /// When the picture of the character changes as its animated sprites play, facing the four ways
+    /// the preview draws, all playing together; <see cref="AnimationTimeline.Still"/> when nothing moves.
+    /// </summary>
+    public AnimationTimeline Timeline()
+    {
+        if (Renderer == null || Look == null)
+            return AnimationTimeline.Still;
+        if (PreviewEntity() is { } entity)
+            return AnimationTimeline.From(Facings.SelectMany(d => Renderer.EntityFrameDelays(entity, d)));
+        if (TrialMember() is { } trial)
+        {
+            var dressed = CastOutfit(trial);
+            return AnimationTimeline.From(Facings.SelectMany(d => Renderer.FrameDelays(trial.Look, d, dressed)));
+        }
+        var outfit = Outfit();
+        return AnimationTimeline.From(Facings.SelectMany(d => Renderer.FrameDelays(Look, d, outfit)));
+    }
+
     // The character is drawn facing these; diagonals are for things placed in a room.
     private static readonly Direction[] Facings = [Direction.South, Direction.North, Direction.East, Direction.West];
 

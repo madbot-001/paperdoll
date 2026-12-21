@@ -40,6 +40,9 @@ public partial class GroupPictureWindow : Window
     // Where the lineup last drawn put each character, to pick one by clicking it; null in the demo room.
     private GroupPicture.Arrangement? _lineup;
     private readonly ButtonFlash _flash = new();
+    // When the cast's picture changes as they move, and how far into it the picture is drawn.
+    private AnimationTimeline _timeline = AnimationTimeline.Still;
+    private double _seconds;
 
     public GroupPictureWindow() => InitializeComponent();
 
@@ -75,6 +78,7 @@ public partial class GroupPictureWindow : Window
         if (first != null)
             _cast.Add((first, session.RenderCast(first)));
         SetUpRooms(rooms, options);
+        TimeSlider.ValueChanged += (_, _) => OnTimeChanged();
         _reading = false;
         RefreshList(_cast.Count > 0 ? 0 : -1);
         Redraw();
@@ -106,6 +110,12 @@ public partial class GroupPictureWindow : Window
     public string FullCredits { get; private set; } = "";
 
     public GroupOptions Options => _options;
+
+    /// <summary>How far into the cast's animations the picture is drawn, in seconds; 0 at first.</summary>
+    public double Seconds => _seconds;
+
+    /// <summary>When the cast's picture changes as they move.</summary>
+    public AnimationTimeline Timeline => _timeline;
 
     private CastMember? Selected => CastList.SelectedIndex is var i && i >= 0 && i < _cast.Count ? _cast[i].Member : null;
 
@@ -155,7 +165,7 @@ public partial class GroupPictureWindow : Window
                 if (_closed)
                     return;
                 var member = _session.CastFromText(text, name);
-                _cast.Add((member, _session.RenderCast(member)));
+                _cast.Add((member, _session.RenderCast(member, _seconds)));
                 added++;
             }
             catch (Exception ex) when (ex is IOException or FormatException or UnauthorizedAccessException or InvalidOperationException
@@ -181,8 +191,51 @@ public partial class GroupPictureWindow : Window
         CastList.ItemsSource = _cast.Select((c, i) => Row(i, c.Member)).ToList();
         CastList.SelectedIndex = Math.Min(select, _cast.Count - 1);
         CastText.Text = $"Cast ({_cast.Count})";
+        ShowTimeline();
         _reading = false;
         ShowSelected();
+    }
+
+    // ----- The moment drawn -----
+
+    // The time scrubber, for the cast as it is now; shown only when something moves. A frame kept
+    // from before is kept if the cast still has it; with nothing moving, the picture is drawn at 0.
+    private void ShowTimeline()
+    {
+        if (_session == null || _closed)
+            return;
+        _timeline = _session.CastTimeline(_cast.Select(c => c.Member));
+        TimePanel.IsVisible = _timeline.IsAnimated;
+        var frame = Math.Clamp((int)Math.Round(TimeSlider.Value), 0, _timeline.Frames.Count - 1);
+        TimeSlider.Maximum = Math.Max(1, _timeline.Frames.Count - 1);
+        TimeSlider.Value = frame;
+        DrawAt(frame);
+    }
+
+    private void OnTimeChanged()
+    {
+        if (_reading || _closed)
+            return;
+        DrawAt(Math.Clamp((int)Math.Round(TimeSlider.Value), 0, _timeline.Frames.Count - 1));
+        Redraw();
+    }
+
+    // Draws every cast member again at a frame, letting go of the pictures drawn before, when the
+    // frame is at another time than the picture was drawn at.
+    private void DrawAt(int frame)
+    {
+        var seconds = frame == 0 ? 0 : _timeline.Frames[frame].SampleSeconds;
+        TimeText.Text = _timeline.IsAnimated ? $"Frame {frame + 1} / {_timeline.Frames.Count}  ({_timeline.Frames[frame].TimeSeconds:0.00} s)" : "";
+        if (seconds == _seconds || _session == null)
+            return;
+        _seconds = seconds;
+        for (var i = 0; i < _cast.Count; i++)
+        {
+            var (member, sprite) = _cast[i];
+            var drawn = _session.RenderCast(member, _seconds);
+            sprite.Dispose();
+            _cast[i] = (member, drawn);
+        }
     }
 
     private ListBoxItem Row(int index, CastMember member)
@@ -246,7 +299,7 @@ public partial class GroupPictureWindow : Window
         var member = change(old);
         if (member.Facing != old.Facing || member.Job != old.Job || member.Clothes != old.Clothes)
         {
-            var drawn = _session.RenderCast(member);
+            var drawn = _session.RenderCast(member, _seconds);
             sprite.Dispose();
             sprite = drawn;
         }
@@ -312,7 +365,7 @@ public partial class GroupPictureWindow : Window
     {
         if (Selected is not { } member || _session == null)
             return;
-        _cast.Insert(CastList.SelectedIndex + 1, (member with { Place = null }, _session.RenderCast(member)));
+        _cast.Insert(CastList.SelectedIndex + 1, (member with { Place = null }, _session.RenderCast(member, _seconds)));
         RefreshList(CastList.SelectedIndex + 1);
         Redraw();
     }
