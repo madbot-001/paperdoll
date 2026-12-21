@@ -75,6 +75,9 @@ public sealed record AppSettings
 
     /// <summary>Outfits saved from the Wardrobe, kept here and never in a character file.</summary>
     public List<Core.Outfits.SavedWardrobeSet> WardrobeSets { get; init; } = [];
+
+    /// <summary>Colour palettes saved from the colour sliders, kept here and never in a character file.</summary>
+    public List<Core.Editing.SavedColorPalette> ColorPalettes { get; init; } = [];
 }
 
 public sealed record MatchedServer(string Name, string Commit);

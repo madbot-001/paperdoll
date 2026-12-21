@@ -25,6 +25,8 @@
       <MenuItem Header="_Edit">
         <MenuItem Name="UndoItem" Header="_Undo" Click="OnUndo" InputGesture="Ctrl+Z" HotKey="Ctrl+Z" IsEnabled="False" />
         <MenuItem Name="RedoItem" Header="_Redo" Click="OnRedo" InputGesture="Ctrl+Y" HotKey="Ctrl+Y" IsEnabled="False" />
+        <Separator />
+        <MenuItem Name="ReplaceColorItem" Header="Replace _colour..." Click="OnReplaceColor" IsEnabled="False" />
       </MenuItem>
       <MenuItem Header="F_ork">
         <MenuItem Header="_Forks..." Click="OnForks" />

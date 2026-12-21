@@ -40,6 +40,7 @@ public partial class MainWindow
         var (undo, redo) = (_session?.CanUndo == true, _session?.CanRedo == true);
         UndoItem.IsEnabled = UndoButton.IsEnabled = undo;
         RedoItem.IsEnabled = redo;
+        ReplaceColorItem.IsEnabled = _session?.Look != null;
     }
 
     private void StepHistory(bool redo)
