@@ -120,8 +120,12 @@ public sealed class ColorSliders : StackPanel
     /// window can commit what is being typed before saving.
     /// </param>
     /// <param name="characterColors">The colours the character has now (skin, eyes, markings), or null for none.</param>
+    /// <param name="palettes">
+    /// Makes the saved palettes' part (a button and what it shows) from these sliders, which it
+    /// can give a colour with <see cref="Take"/>; null for none.
+    /// </param>
     public ColorSliders(Rgba color, Action<Rgba, bool> changed, Func<Rgba, string?> describe, string? key = null, Action<Action, bool>? typing = null,
-        Func<IReadOnlyList<CharacterColor>>? characterColors = null)
+        Func<IReadOnlyList<CharacterColor>>? characterColors = null, Func<ColorSliders, Control>? palettes = null)
     {
         _characterColors = characterColors;
         _color = color;
@@ -216,6 +220,8 @@ public sealed class ColorSliders : StackPanel
         _recentRow = PaletteRow("Recent", _recentChips);
         Children.Add(_characterRow);
         Children.Add(_recentRow);
+        if (palettes != null)
+            Children.Add(palettes(this));
         ShowPalette();
 
         ShowMode();
@@ -258,15 +264,20 @@ public sealed class ColorSliders : StackPanel
                 };
                 ToolTip.SetTip(chip, tip);
                 var taken = chipColor;
-                chip.Click += (_, _) =>
-                {
-                    // Takes the colour as the hex box does, keeping the colour's own alpha.
-                    SetColor(taken with { A = _color.A });
-                    Report(_color, live: false);
-                };
+                chip.Click += (_, _) => Take(taken);
                 panel.Children.Add(chip);
             }
         }
+    }
+
+    /// <summary>
+    /// Gives the field a colour from a strip, as a chip does: shown, reported as committed and
+    /// remembered. The field's own alpha is kept.
+    /// </summary>
+    public void Take(Rgba color)
+    {
+        SetColor(color with { A = _color.A });
+        Report(_color, live: false);
     }
 
     // Tells the owner of a colour, and remembers it when it is committed.

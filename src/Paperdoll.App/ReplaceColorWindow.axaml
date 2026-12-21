@@ -1,0 +1,29 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Paperdoll.App.ReplaceColorWindow"
+        Icon="/Assets/icon.png"
+        Title="Replace Colour"
+        Width="400" SizeToContent="Height" CanResize="False" WindowStartupLocation="CenterOwner">
+  <DockPanel Margin="12">
+    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right" Margin="0,10,0,0">
+      <Button Name="ReplaceButton" Classes="primary" Content="Replace" Width="90" Click="OnReplace" IsDefault="True" IsEnabled="False"
+              ToolTip.Tip="Change the colour everywhere it is used in the scope; Undo takes it all back at once" />
+      <Button Content="Cancel" Width="90" Click="OnCancel" IsCancel="True" />
+    </StackPanel>
+    <TextBlock DockPanel.Dock="Bottom" Name="SummaryText" Margin="0,8,0,0" TextWrapping="Wrap" MinHeight="16" />
+    <StackPanel Spacing="4">
+      <TextBlock Classes="hint" Text="Colour to replace: those this character has, most used first" />
+      <ListBox Name="InUseList" MinHeight="40" MaxHeight="116" SelectionMode="Single" SelectionChanged="OnFromPicked" />
+      <TextBlock Classes="hint" Text="Replace with" Margin="0,6,0,0" />
+      <ContentControl Name="TargetHost" />
+      <TextBlock Classes="hint" Text="Replace in" Margin="0,4,0,0" />
+      <WrapPanel ItemSpacing="12">
+        <CheckBox Name="SkinBox" Content="Skin" IsChecked="True" IsCheckedChanged="OnScopeChanged" />
+        <CheckBox Name="EyesBox" Content="Eyes" IsChecked="True" IsCheckedChanged="OnScopeChanged" />
+        <CheckBox Name="HairBox" Content="Hair" IsChecked="True" IsCheckedChanged="OnScopeChanged"
+                  ToolTip.Tip="Hair and facial hair" />
+        <CheckBox Name="MarkingsBox" Content="Markings" IsChecked="True" IsCheckedChanged="OnScopeChanged" />
+      </WrapPanel>
+    </StackPanel>
+  </DockPanel>
+</Window>

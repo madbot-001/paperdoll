@@ -29,7 +29,7 @@ public static class ColorPicker
 
     /// <param name="key">The field whose slider positions are kept, as <see cref="ColorSliders.Key"/>.</param>
     public static Button Swatch(Rgba color, Action<Rgba, bool> changed, Func<Rgba, string?> describe, string? key = null, double size = 14,
-        Func<IReadOnlyList<CharacterColor>>? characterColors = null)
+        Func<IReadOnlyList<CharacterColor>>? characterColors = null, Func<ColorSliders, Control>? palettes = null)
     {
         var current = color;
         var button = new Button
@@ -57,7 +57,7 @@ public static class ColorPicker
         }
 
         // The sliders show the character's colours and Recent themselves; this pop-up remembers the colour it closes on.
-        var sliders = new ColorSliders(color, (c, _) => Pick(c), describe, key, characterColors: characterColors) { Width = 260, RemembersCommits = false };
+        var sliders = new ColorSliders(color, (c, _) => Pick(c), describe, key, characterColors: characterColors, palettes: palettes) { Width = 260, RemembersCommits = false };
         var panel = new StackPanel { Spacing = 4, Margin = new Thickness(4) };
         panel.Children.Add(sliders);
 
