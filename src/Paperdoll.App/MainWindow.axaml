@@ -28,6 +28,8 @@
         <MenuItem Name="RedoItem" Header="_Redo" Click="OnRedo" InputGesture="Ctrl+Y" HotKey="Ctrl+Y" IsEnabled="False" />
         <Separator />
         <MenuItem Name="ReplaceColorItem" Header="Replace _colour..." Click="OnReplaceColor" IsEnabled="False" />
+        <Separator />
+        <MenuItem Name="QuickJumpItem" Header="_Jump to..." Click="OnQuickJump" InputGesture="Ctrl+K" HotKey="Ctrl+K" />
       </MenuItem>
       <MenuItem Header="F_ork">
         <MenuItem Header="_Forks..." Click="OnForks" />
