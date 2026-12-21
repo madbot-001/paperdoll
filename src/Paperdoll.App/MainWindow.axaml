@@ -17,6 +17,7 @@
         <MenuItem Header="_Export..." Click="OnExport" InputGesture="Ctrl+E" HotKey="Ctrl+E" />
         <MenuItem Header="Share _Picture..." Click="OnShare" InputGesture="Ctrl+P" HotKey="Ctrl+P" />
         <MenuItem Header="_Group Picture..." Click="OnGroupPicture" InputGesture="Ctrl+Shift+P" HotKey="Ctrl+Shift+P" />
+        <MenuItem Header="Character _Roster..." Click="OnRoster" />
         <MenuItem Name="AutosaveItem" Header="_Autosave" ToggleType="CheckBox" IsChecked="True" />
         <MenuItem Header="Files on this _computer..." Click="OnFiles" />
         <Separator />

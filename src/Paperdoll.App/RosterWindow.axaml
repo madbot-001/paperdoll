@@ -1,0 +1,57 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:app="using:Paperdoll.App"
+        xmlns:ctl="using:Paperdoll.App.Controls"
+        x:Class="Paperdoll.App.RosterWindow"
+        Icon="/Assets/icon.png"
+        Title="Character Roster"
+        Width="820" Height="560" MinWidth="560" MinHeight="360" CanResize="True" WindowStartupLocation="CenterOwner">
+  <DockPanel Margin="10">
+    <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+        <Button Name="OpenButton" Classes="primary" Content="Open" Click="OnOpen" IsEnabled="False" ToolTip.Tip="Open the chosen character in the editor" />
+        <Button Name="DuplicateButton" Content="Duplicate..." Click="OnDuplicate" IsEnabled="False" ToolTip.Tip="Make a copy beside it, named 'Name (copy).yml'; the original is not changed" />
+        <Button Name="GroupButton" Content="Add to Group Picture" Click="OnAddToGroup" IsEnabled="False" ToolTip.Tip="Open a group picture with the chosen characters in it" />
+        <Button Name="CloseButton" Content="Close" Width="80" Click="OnClose" IsCancel="True" />
+      </StackPanel>
+      <TextBlock Name="StatusText" Classes="hint" VerticalAlignment="Center" TextWrapping="Wrap" />
+    </DockPanel>
+    <TextBlock DockPanel.Dock="Bottom" Classes="hint" TextWrapping="Wrap" Margin="0,8,0,0"
+               Text="Only the folder you choose is read, and nothing leaves this computer." />
+    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="3" Margin="8,0,0,0">
+        <Button Name="GridButton" Classes="small tool on" Content="Grid" Click="OnView" Tag="Grid" ToolTip.Tip="Show the characters as pictures" />
+        <Button Name="ListButton" Classes="small tool" Content="List" Click="OnView" Tag="List" ToolTip.Tip="Show the characters as a table, with their details" />
+      </StackPanel>
+      <TextBlock DockPanel.Dock="Right" Name="CountText" Classes="hint" Margin="8,0,0,0" MinWidth="70" TextAlignment="Right" />
+      <TextBox DockPanel.Dock="Right" Name="SearchBox" PlaceholderText="Search name, species, file" Width="190" MinHeight="20" />
+      <Button DockPanel.Dock="Left" Name="RefreshButton" Classes="small" Content="Refresh" Click="OnRefresh" Margin="4,0,8,0" ToolTip.Tip="Read the folder again" />
+      <Button DockPanel.Dock="Left" Name="ChooseButton" Classes="small" Content="Choose folder..." Click="OnChooseFolder" />
+      <TextBlock Name="FolderText" Classes="mono" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"
+                 TextTrimming="CharacterEllipsis" Text="No folder chosen" />
+    </DockPanel>
+    <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
+      <Panel>
+        <ctl:TileGrid Name="RosterTiles" />
+        <DataGrid Name="RosterGrid" IsVisible="False" IsReadOnly="True" SelectionMode="Extended" x:DataType="app:RosterRow"
+                  DoubleTapped="OnRowDoubleTapped" CanUserSortColumns="True">
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="200" />
+            <DataGridTextColumn Header="Species" Binding="{Binding Species}" Width="140" />
+            <DataGridTextColumn Header="Format" Binding="{Binding Format}" Width="60" />
+            <DataGridTemplateColumn Header="Issues" Width="110" SortMemberPath="IssueSort">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate x:DataType="app:RosterRow">
+                  <TextBlock Text="{Binding IssuesText}" Classes.warning="{Binding HasIssues}" Margin="8,0" VerticalAlignment="Center" />
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTextColumn Header="Modified" Binding="{Binding ModifiedText}" Width="*" />
+          </DataGrid.Columns>
+        </DataGrid>
+        <TextBlock Name="EmptyText" Classes="hint" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center"
+                   VerticalAlignment="Center" IsHitTestVisible="False" />
+      </Panel>
+    </Border>
+  </DockPanel>
+</Window>
