@@ -21,19 +21,27 @@ Markings and species are shown as pictures to pick from (or as a table), Edit > 
 any change, and View > Technical details shows the ids, files and sprite paths behind each choice
 for those who want them.
 
-The preview can stand the character in a lit bar, and the Wardrobe tab tries
-on any of the fork's clothing without changing the character. Picture... makes a picture of the
-character to save or copy, and File > Group Picture... lines up several characters' files side by
-side, or stands them together in the bar, where each can be moved to any open square, without
-changing any of the files.
+The preview can stand the character in a lit bar with selectable lighting moods (Normal, Dim, Red
+Alert, Emergency Blue, Emergency Green), and extra room `.yml` files can be placed in the local
+`rooms` folder (open and reload them from `Rooms` under the preview). Picture... makes a still or
+animated PNG picture of the character to save or copy, and `File > Group Picture...` lines up
+several characters' files side by side or stands them together in the bar, where each can be moved
+to any open square, rotated, and timed on any frame, without changing any of the files.
+
+The **Wardrobe** toolbar button opens a dress-up workspace to try on any of the fork's clothing
+(grid or list, categories, `All slots` search, built-in outfits and local saved sets) without
+changing the character; leaving it keeps the tried-on outfit on via the Preview's **Wardrobe** box.
+Other tools include `File > Character Roster...` to browse a local folder of exports,
+`File > Compare...` and `Fork > Preview on another fork...` for side-by-side diffs,
+`Edit > Replace colour...` and saved colour palettes, and `Edit > Jump to...` (`Ctrl+K`).
 
 Paperdoll only downloads game data. Your characters stay on your computer: nothing is uploaded or
 shared, and it never reads other players' characters.
 
 It's early. Most forks can be downloaded, previewed from all four sides, edited and exported:
-Delta-V, upstream and others on the new appearance model, and Goob, Frontier, Starlight
-and others still on the old one, where characters are saved in the old shape those forks expect.
-Einstein Engines, Misfits and RMC-14 aren't supported yet.
+Delta-V, upstream and others on the new appearance model, and Goob, Frontier, Starlight,
+Monolith and others still on the old one, where characters are saved in the old shape those forks
+expect. Einstein Engines, Misfits and RMC-14 aren't supported yet.
 
 ## Running it
 

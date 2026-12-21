@@ -13,6 +13,18 @@ namespace Paperdoll.Core.Rooms;
 public sealed class RoomCatalog
 {
     private const string ResourcePrefix = "Paperdoll.Core.Rooms.";
+    private const long MaxRoomFileBytes = 1_000_000;
+
+    private static string? ReadRoomFile(string path, out string? problem)
+    {
+        if (new FileInfo(path).Length > MaxRoomFileBytes)
+        {
+            problem = "it is larger than 1 MB";
+            return null;
+        }
+        problem = null;
+        return File.ReadAllText(path);
+    }
 
     /// <summary>The room for a job no room names, by its own id or its department.</summary>
     public const string FallbackRoom = "bar";
@@ -50,8 +62,9 @@ public sealed class RoomCatalog
             {
                 try
                 {
-                    room = Room.TryParse(File.ReadAllText(userFile), out var problem)
-                        ?? Fallback($"{userFile} could not be read: {problem}.");
+                    var text = ReadRoomFile(userFile, out var sizeProblem);
+                    room = text == null ? Fallback($"{userFile} could not be read: {sizeProblem}.")
+                        : Room.TryParse(text, out var problem) ?? Fallback($"{userFile} could not be read: {problem}.");
                 }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException)
                 {
@@ -82,7 +95,10 @@ public sealed class RoomCatalog
         {
             try
             {
-                if (Room.TryParse(File.ReadAllText(file), out var problem) is { } extra)
+                var text = ReadRoomFile(file, out var sizeProblem);
+                if (text == null)
+                    problems.Add($"{file} could not be read: {sizeProblem}. It is not offered.");
+                else if (Room.TryParse(text, out var problem) is { } extra)
                     rooms[extra.Id] = extra;
                 else
                     problems.Add($"{file} could not be read: {problem}. It is not offered.");

@@ -12,6 +12,10 @@ What Paperdoll is meant to do, to compare a problem against:
 
 - It reads character files as data only. Nothing in one is run, used as a file path or passed to
   git, and files far larger than any export are refused unread.
+- Custom room `.yml` files in Paperdoll's local `rooms` folder are read as data only, and
+  `Open rooms folder` asks your system to open that folder.
+- `Character Roster > Duplicate...` writes a new copy beside the original in the folder you picked
+  and never overwrites an existing file.
 - It connects only to GitHub, to download game data, and, for Fork > Match a Server, to the
   Space Station 14 hub for its list of servers and to the server you pick, to read which
   version it runs from its public info page.
