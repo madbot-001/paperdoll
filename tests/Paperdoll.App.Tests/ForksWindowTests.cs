@@ -115,7 +115,7 @@ public sealed class ForksWindowTests : IDisposable
 
         Assert.DoesNotContain(hidden.Rows, r => r.Fork.Adult);
         Assert.Contains(hidden.Rows, r => r.Fork.Id == "deltav");
-        Assert.Equal(["euphoria", "floof", "lonestar", "triad", "wayfarer"], shown.Rows.Where(r => r.Fork.Adult).Select(r => r.Fork.Id).Order());
+        Assert.Equal(["euphoria", "floof", "lonestar", "triad"], shown.Rows.Where(r => r.Fork.Adult).Select(r => r.Fork.Id).Order());
         Assert.Equal("Euphoria (18+)", shown.Rows.Single(r => r.Fork.Id == "euphoria").Name);
         Assert.Equal("Delta-V", shown.Rows.Single(r => r.Fork.Id == "deltav").Name);
         Assert.Equal(shown.Rows.Where(r => !r.Fork.Adult), hidden.Rows);
@@ -145,7 +145,7 @@ public sealed class ForksWindowTests : IDisposable
         }, ct);
 
         Assert.Equal(0, before);
-        Assert.Equal(5, after);
+        Assert.Equal(4, after);
         Assert.Equal([true], reported);
     }
 

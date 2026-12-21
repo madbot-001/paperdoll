@@ -31,7 +31,6 @@ public static class KnownForks
         new("monolith", "Monolith", "Monolith-Station/Monolith", "main", AppearanceModel.Old, true, ["monolith"]) { FallbackJob = "Contractor", StrictLoadouts = true },
         new("triad", "Triad", "Triad-Sector/Triad_Sector", "main", AppearanceModel.Old, true, ["Triad"]) { Adult = true, FallbackJob = "Contractor", MaxFlavorTextLength = 2048 },
         new("lonestar", "Lone Star", "LoneStarSS14/lonestar-frontier", "master", AppearanceModel.Old, true, ["lonestar"]) { Adult = true, FallbackJob = "Contractor" },
-        new("wayfarer", "Wayfarer", "project-wayfarer/wayfarer-14", "master", AppearanceModel.Old, true, ["wayfarer14"]) { Adult = true, FallbackJob = "Wayfarer", MaxFlavorTextLength = 2048 },
         new("impstation", "Impstation", "impstation/imp-station-14", "master", AppearanceModel.Old, true, []),
         new("ee", "Einstein Engines", "Simple-Station/Einstein-Engines", "master", AppearanceModel.Old, false, []),
     ];
