@@ -81,6 +81,9 @@ public sealed record AppSettings
 
     /// <summary>The lighting mood applied when the demo room is lit.</summary>
     public Core.Lighting.RoomMood RoomMood { get; init; } = Core.Lighting.RoomMood.Normal;
+
+    /// <summary>The folder File > Character Roster lists the characters of; null until one is chosen.</summary>
+    public string? RosterFolder { get; init; }
 }
 
 public sealed record MatchedServer(string Name, string Commit);
