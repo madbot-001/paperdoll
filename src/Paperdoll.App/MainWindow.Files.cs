@@ -69,6 +69,12 @@ public sealed record AppSettings
 
     /// <summary>Whether choosing a species lists them as a table rather than as pictures.</summary>
     public bool SpeciesAsList { get; init; }
+
+    /// <summary>Whether the Wardrobe lists items as a table rather than as pictures.</summary>
+    public bool WardrobeAsList { get; init; }
+
+    /// <summary>Outfits saved from the Wardrobe, kept here and never in a character file.</summary>
+    public List<Core.Outfits.SavedWardrobeSet> WardrobeSets { get; init; } = [];
 }
 
 public sealed record MatchedServer(string Name, string Commit);
@@ -171,6 +177,7 @@ public partial class MainWindow
         ShowTechnicalChoice();
         SetMarkingsView(grid: !_settings.MarkingsAsList);
         SetSpeciesView(grid: !_settings.SpeciesAsList);
+        SetWardrobeView(grid: !_settings.WardrobeAsList);
         BuildRecentMenu();
         Controls.ColorSliders.Mode = _settings.ColorMode == Controls.ColorMode.Rgb ? Controls.ColorMode.Rgb : Controls.ColorMode.Hsv;
         BuildRandomParts();

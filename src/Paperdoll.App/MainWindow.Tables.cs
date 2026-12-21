@@ -18,7 +18,12 @@ public partial class MainWindow
         MarkingFilter.TextChanged += (_, _) => FilterMarkings();
         JobFilter.TextChanged += (_, _) => FilterJobs();
         TraitFilter.TextChanged += (_, _) => FilterTraits();
-        WardrobeFilter.TextChanged += (_, _) => FilterWardrobe();
+        WardrobeFilter.TextChanged += (_, _) =>
+        {
+            // A new search is a new view: the pictures fetched for the old one are not wanted.
+            CancelWardrobeIcons();
+            FilterWardrobe();
+        };
         // The buttons that act on the chosen row do nothing without one.
         SpeciesGrid.SelectionChanged += (_, _) => UpdateRowActions();
         MarkingGrid.SelectionChanged += (_, _) => UpdateRowActions();
@@ -27,6 +32,8 @@ public partial class MainWindow
         TraitGrid.SelectionChanged += (_, _) => UpdateRowActions();
         UpdateRowActions();
         SetUpMarkingTiles();
+        SetUpWardrobeTiles();
+        SetUpWardrobePresets();
         SetUpSpeciesTiles();
 
         // These hints are cut with an ellipsis when the bar is narrow; their tip says all of it.
@@ -207,6 +214,8 @@ public partial class MainWindow
         if (_tabButtons.TryGetValue(EditorTab.Wardrobe, out var wardrobe))
             wardrobe.Content = _session!.HasDressUp ? "Wardrobe *" : "Wardrobe";
         ShowWardrobeCount();
+        UpdateWardrobeBox();
+        ShowPresetsButton();
         // The species table shows the fork's species, which no edit changes.
         foreach (var tab in Enum.GetValues<EditorTab>().Where(t => t != EditorTab.Appearance))
             _staleTabs.Add(tab);

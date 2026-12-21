@@ -87,8 +87,10 @@ public sealed class ForkContent
         }
 
         // The rest of the clothing is only listed: an item's files are fetched when it is tried on.
-        var wardrobe = Wardrobe.Build(prototypes);
-        var wardrobeFolders = new HashSet<string>(wardrobe.Entities().SelectMany(clothing.SpriteFolders), StringComparer.Ordinal);
+        var wardrobe = Wardrobe.Build(prototypes, strings);
+        // The pictures a picker draws for each item (its sprite's own layers) are listed too, so that
+        // they can be fetched without the rest of the item's folders.
+        var wardrobeFolders = new HashSet<string>(wardrobe.Entities().SelectMany(e => clothing.SpriteFolders(e).Concat(Rendering.EntitySprite.SpriteFolders(prototypes, e))), StringComparer.Ordinal);
         wardrobeFolders.ExceptWith(folders);
 
         progress?.Report($"{getting} character and clothing sprites");

@@ -85,6 +85,7 @@ public partial class MainWindow
         TechnicalColumns.Apply(JobGrid, show, "Id");
         TechnicalColumns.Apply(TraitGrid, show, "Id", "Defined in");
         TechnicalColumns.Apply(WardrobeGrid, show, "Id");
+        ShowWardrobeColumns();
         TechnicalColumns.Apply(GearGrid, show, "Id");
     }
 }

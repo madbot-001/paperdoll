@@ -104,6 +104,8 @@
                 <TextBlock Classes="title" Text="Preview" Margin="0,0,6,0" />
                 <CheckBox Name="ClothesBox" Content="Clothes" IsChecked="True" FontSize="11" MinHeight="18"
                           IsCheckedChanged="OnClothesToggled" ToolTip.Tip="Dress the character as the lobby does" />
+                <CheckBox Name="WardrobeBox" Content="Wardrobe" IsChecked="False" IsVisible="False" FontSize="11" MinHeight="18"
+                          IsCheckedChanged="OnWardrobeBoxToggled" ToolTip.Tip="Show clothes tried on in Wardrobe in the preview and pictures (never saved to the character)" />
               </StackPanel>
             </DockPanel>
           </Border>
@@ -298,23 +300,55 @@
                   </DataGrid>
                 </DockPanel>
                 <DockPanel Name="WardrobePanel">
-                  <Border Classes="filterbar" DockPanel.Dock="Top">
-                    <Grid ColumnSpacing="8">
-                      <Grid.ColumnDefinitions>
-                          <ColumnDefinition Width="*" MinWidth="110" MaxWidth="200" />
-                          <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                      <TextBox Name="WardrobeFilter" PlaceholderText="Search items" MinHeight="20" />
-                      <TextBlock Grid.Column="1" Name="WardrobeCount" Classes="hint" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  <!-- One strip for what the page is, and what can be done to every slot at once. -->
+                  <Border Name="WardrobeStrip" Classes="banner" DockPanel.Dock="Top" Padding="6,3" SizeChanged="OnWardrobeStripResized">
+                    <Grid Name="WardrobeStripGrid" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+                      <Grid ColumnDefinitions="Auto,*">
+                        <TextBlock Name="WardrobeStripText" Classes="warning" Text="Dress-up preview (not saved to character)"
+                                   FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <TextBlock Name="WardrobeStripNote" Grid.Column="1" Classes="hint" Margin="8,0,0,0" VerticalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis" IsVisible="False" />
+                      </Grid>
+                      <!-- Beside the words when there is room, else under them (see OnWardrobeStripResized). -->
+                      <WrapPanel Name="WardrobeStripButtons" Grid.Column="1" Orientation="Horizontal" ItemSpacing="4" LineSpacing="3" Margin="8,0,0,0" VerticalAlignment="Center">
+                        <StackPanel Name="WardrobePresetsHost" Orientation="Horizontal" Spacing="4" />
+                        <Button Name="TakeAllOffButton" Classes="small" Content="Take all off" Click="OnTakeAllOff"
+                                ToolTip.Tip="Every slot wears nothing, to build an outfit from scratch" />
+                        <Button Name="ResetToJobButton" Classes="small" Content="Reset to job" Click="OnResetToJob"
+                                ToolTip.Tip="Every slot wears the job's outfit again" />
+                        <Button Name="WardrobeBackButton" Classes="small primary" Content="Back to editor" Click="OnWardrobeMode"
+                                ToolTip.Tip="Leave the wardrobe; what was tried on is kept" />
+                      </WrapPanel>
                     </Grid>
                   </Border>
-                  <DataGrid Name="WardrobeGrid" IsReadOnly="True" SelectionMode="Single" x:DataType="app:WardrobeRow" SelectionChanged="OnWardrobePicked">
-                    <DataGrid.Columns>
-                      <DataGridTextColumn Header="Worn" Binding="{Binding Worn}" Width="50" />
-                      <DataGridTextColumn Header="Item" Binding="{Binding Name}" Width="260" />
-                      <DataGridTextColumn Header="Id" Binding="{Binding Id}" Width="*" FontFamily="{StaticResource MonoFont}" />
-                    </DataGrid.Columns>
-                  </DataGrid>
+                  <Border Classes="filterbar" DockPanel.Dock="Top">
+                    <DockPanel>
+                      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="3" VerticalAlignment="Top">
+                        <Button Classes="small tool on" Name="WardrobeGridButton" Content="Grid" Click="OnWardrobeView" Tag="Grid" ToolTip.Tip="Show the items as pictures" />
+                        <Button Classes="small tool" Name="WardrobeListButton" Content="List" Click="OnWardrobeView" Tag="List" ToolTip.Tip="Show the items as a table, with their details" />
+                      </StackPanel>
+                      <WrapPanel Orientation="Horizontal" ItemSpacing="8" LineSpacing="3">
+                        <TextBox Name="WardrobeFilter" PlaceholderText="Search items" MinHeight="20" Width="170" VerticalAlignment="Center" />
+                        <ComboBox Name="WardrobeCategory" MinHeight="20" Width="130" FontSize="11" VerticalAlignment="Center" IsVisible="False"
+                                  ToolTip.Tip="Show only one kind of item" />
+                        <CheckBox Name="WardrobePropsBox" Content="Show props &amp; novelty" FontSize="11" MinHeight="18" VerticalAlignment="Center"
+                                  ToolTip.Tip="Also list items that are not clothing: toys, plushies, plants and other things that can be worn" />
+                        <TextBlock Name="WardrobeCount" Classes="hint" VerticalAlignment="Center" />
+                      </WrapPanel>
+                    </DockPanel>
+                  </Border>
+                  <Panel>
+                    <ctl:TileGrid Name="WardrobeTiles" />
+                    <DataGrid Name="WardrobeGrid" IsReadOnly="True" SelectionMode="Single" x:DataType="app:WardrobeRow" SelectionChanged="OnWardrobePicked">
+                      <DataGrid.Columns>
+                        <DataGridTextColumn Header="Worn" Binding="{Binding Worn}" Width="50" />
+                        <DataGridTextColumn Header="Item" Binding="{Binding Name}" Width="170" />
+                        <DataGridTextColumn Header="Slot" Binding="{Binding SlotText}" Width="84" IsVisible="False" />
+                        <DataGridTextColumn Header="Category" Binding="{Binding Category}" Width="86" />
+                        <DataGridTextColumn Header="Id" Binding="{Binding Id}" Width="*" MinWidth="120" FontFamily="{StaticResource MonoFont}" />
+                      </DataGrid.Columns>
+                    </DataGrid>
+                  </Panel>
                 </DockPanel>
                 <DockPanel Name="OutfitPanel">
                   <Border Classes="filterbar" DockPanel.Dock="Top">

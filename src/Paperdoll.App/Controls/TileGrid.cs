@@ -37,7 +37,11 @@ public sealed class TileGrid : ScrollViewer
         _panel = new TilePanel { Owner = this };
         Content = _panel;
         // The tiles in view are the ones built: follow the scroll bar.
-        ScrollChanged += (_, _) => _panel.Show(Offset.Y, Viewport.Height);
+        ScrollChanged += (_, _) =>
+        {
+            _panel.Show(Offset.Y, Viewport.Height);
+            ViewChanged?.Invoke();
+        };
         // A tile is a button, which takes Enter for a click before the key gets this far.
         AddHandler(KeyDownEvent, OnEnter, Avalonia.Interactivity.RoutingStrategies.Tunnel);
     }
@@ -84,6 +88,12 @@ public sealed class TileGrid : ScrollViewer
     /// <summary>A tile was double-clicked.</summary>
     public event Action<string>? Activated;
 
+    /// <summary>The tiles in view moved: scrolled, resized or replaced. The built tiles follow at the next layout.</summary>
+    public event Action? ViewChanged;
+
+    /// <summary>The keys of the tiles built at the moment: those in view and a row below.</summary>
+    public IReadOnlyList<string> RealizedKeys => _panel.Children.Select(c => c.DataContext).OfType<string>().ToList();
+
     /// <summary>The tiles, in order.</summary>
     public IReadOnlyList<string> Keys => _panel.Keys;
 
@@ -121,6 +131,7 @@ public sealed class TileGrid : ScrollViewer
         var focused = FocusedKey();
         _stamp = stamp;
         _panel.Reset(keys, Offset.Y, Viewport.Height);
+        ViewChanged?.Invoke();
         // The scroll position stays where it was (the view holds it to the new length); the
         // tile that had the focus gets it back once the new ones are in place.
         if (focused != null && keys.IndexOf(focused) is var at and >= 0)

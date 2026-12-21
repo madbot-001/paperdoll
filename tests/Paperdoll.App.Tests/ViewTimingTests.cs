@@ -54,6 +54,19 @@ public class ViewTimingTests
                 window.ShowTab(EditorTab.Appearance);
                 window.ShowSpeciesPicker();
             });
+            // The Wardrobe's pictures: the first screen's worth, then all slots searched.
+            if (editor.Look != null)
+            {
+                editor.PreviewJob = "Bartender";
+                var explorer = Avalonia.Controls.ControlExtensions.FindControl<Avalonia.Controls.TreeView>(window, "Explorer")!;
+                Time("Wardrobe, first open", () => window.ShowWardrobe(true));
+                Time("Wardrobe, All slots searched for winter", () =>
+                {
+                    explorer.SelectedItem = explorer.Items.OfType<Avalonia.Controls.TreeViewItem>().First();
+                    Dispatcher.UIThread.RunJobs();
+                    Avalonia.Controls.ControlExtensions.FindControl<Avalonia.Controls.TextBox>(window, "WardrobeFilter")!.Text = "winter";
+                });
+            }
             window.Close();
         }, ct);
         File.WriteAllLines(output!, lines);
