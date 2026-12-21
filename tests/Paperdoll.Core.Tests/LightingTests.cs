@@ -503,6 +503,86 @@ public class LightingTests
         Assert.Equal(plain.Pixels, flat.Pixels);
     }
 
+    [Fact]
+    public void Normal_mood_returns_the_same_light_field_and_pixel_identical_room_output()
+    {
+        var room = Floor(8, 3, """
+            - { proto: TestTorch, pos: "0.5,1.5" }
+            - { proto: TestCrate, pos: "6.5,1.5" }
+            """);
+        using var scene = Scene(room);
+        Assert.NotNull(scene.Light);
+        Assert.Same(scene.Light, scene.LightFor(RoomMood.Normal));
+        Assert.Same(scene.Light, scene.Light!.WithMood(RoomMood.Normal));
+        Assert.Same(scene.Light, scene.Light.WithMood((RoomMood)99));
+
+        using var defaultLit = scene.Paint(SKColors.White, lit: true);
+        using var normalLit = scene.Paint(SKColors.White, lit: true, mood: RoomMood.Normal);
+        Assert.Same(defaultLit.Light, normalLit.Light);
+        using var defaultPixels = Pixels(defaultLit);
+        using var normalPixels = Pixels(normalLit);
+        Assert.Equal(defaultPixels.Bytes, normalPixels.Bytes);
+    }
+
+    [Fact]
+    public void Each_non_normal_mood_changes_the_lit_result_deterministically_without_mutating_room_or_light_field()
+    {
+        var room = Floor(8, 3, """
+            - { proto: TestTorch, pos: "0.5,1.5" }
+            - { proto: TestCrate, pos: "6.5,1.5" }
+            """);
+        var roomTextBefore = room.Text;
+        var entityCountBefore = room.Entities.Count;
+
+        var plan = RoomPlan.Make(room, Prototypes);
+        var bounds = new Box(-2, -2, room.Width + 2, room.Height + 2);
+        var baseField = LightField.Compute(bounds, plan.Lights, plan.Occluders, (x, y) => !plan.Roofed.Contains((x, y)), TestContext.Current.CancellationToken);
+        var sampleBefore = baseField.LinearAt(1.5, 1.5);
+        var darkBefore = baseField.LinearAt(6.5, 1.5);
+
+        using var scene = Scene(room);
+        using var normalPic = scene.Paint(SKColors.White, lit: true, mood: RoomMood.Normal);
+        using var normalBitmap = Pixels(normalPic);
+        var seen = new Dictionary<RoomMood, byte[]> { [RoomMood.Normal] = normalBitmap.Bytes };
+
+        foreach (var mood in new[] { RoomMood.Dim, RoomMood.RedAlert, RoomMood.EmergencyBlue, RoomMood.EmergencyGreen })
+        {
+            var shapedA = baseField.WithMood(mood);
+            var shapedB = baseField.WithMood(mood);
+            var computed = LightField.Compute(bounds, plan.Lights, plan.Occluders, (x, y) => !plan.Roofed.Contains((x, y)), TestContext.Current.CancellationToken, mood);
+
+            Assert.NotSame(baseField, shapedA);
+            Assert.Equal(shapedA.LinearAt(1.5, 1.5), shapedB.LinearAt(1.5, 1.5));
+            Assert.Equal(shapedA.LinearAt(1.5, 1.5), computed.LinearAt(1.5, 1.5));
+            Assert.Equal(shapedA.LinearAt(6.5, 1.5), computed.LinearAt(6.5, 1.5));
+            // Original LightField and Room were not mutated.
+            Assert.Equal(sampleBefore, baseField.LinearAt(1.5, 1.5));
+            Assert.Equal(darkBefore, baseField.LinearAt(6.5, 1.5));
+            Assert.Equal(roomTextBefore, room.Text);
+            Assert.Equal(entityCountBefore, room.Entities.Count);
+
+            var litSample = shapedA.LinearAt(1.5, 1.5);
+            if (mood == RoomMood.Dim)
+                Assert.True(litSample.R < sampleBefore.R && litSample.G < sampleBefore.G && litSample.B < sampleBefore.B);
+            else if (mood == RoomMood.RedAlert)
+                Assert.True(litSample.R > litSample.G * 3 && litSample.R > litSample.B * 3);
+            else if (mood == RoomMood.EmergencyBlue)
+                Assert.True(litSample.B > litSample.R * 3 && litSample.B > litSample.G * 2);
+            else if (mood == RoomMood.EmergencyGreen)
+                Assert.True(litSample.G > litSample.R * 3 && litSample.G > litSample.B * 2);
+
+            using var picA = scene.Paint(SKColors.White, lit: true, mood: mood);
+            using var picB = scene.Paint(SKColors.White, lit: true, mood: mood);
+            using var bmpA = Pixels(picA);
+            using var bmpB = Pixels(picB);
+            Assert.Equal(bmpA.Bytes, bmpB.Bytes);
+            // Unshaded crate glow stays white under every mood.
+            Assert.Equal(TestRooms.White, bmpA.GetPixel((int)(6.05f * 32), (int)((3 - 1.95f) * 32)));
+            Assert.All(seen, prev => Assert.NotEqual(prev.Value, bmpA.Bytes));
+            seen[mood] = bmpA.Bytes;
+        }
+    }
+
     private static RoomScene Scene(Room room)
     {
         var plan = RoomPlan.Make(room, Prototypes);

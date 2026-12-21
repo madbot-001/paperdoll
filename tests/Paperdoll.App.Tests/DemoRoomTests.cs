@@ -3,6 +3,7 @@ using System.Text.Json;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using Paperdoll.App.Preview;
+using Paperdoll.Core.Lighting;
 using Paperdoll.Core.Rooms;
 using Paperdoll.Core.Tests;
 using System.Runtime.InteropServices;
@@ -617,6 +618,120 @@ public class DemoRoomTests
         share.Close();
         return Task.CompletedTask;
     });
+
+    [Fact]
+    public Task Mood_box_tracks_demo_room_and_lighting_and_changing_mood_updates_settings_preview_and_share() => OnWindow(TestRooms.Fork, (window, editor) =>
+    {
+        editor.PreviewJob = "Clerk";
+        var floor = Find<ComboBox>(window, "FloorBox");
+        var lighting = Find<CheckBox>(window, "LightingBox");
+        var mood = Find<ComboBox>(window, "MoodBox");
+        var roomsButton = Find<Button>(window, "RoomsButton");
+
+        // Outside demo room, mood is hidden and disabled.
+        Assert.False(mood.IsEnabled);
+        Assert.False(mood.IsEffectivelyVisible);
+
+        ChooseLitRoom(window);
+        Assert.True(mood.IsEffectivelyVisible);
+        Assert.True(mood.IsEnabled);
+        Assert.True(roomsButton.IsEffectivelyVisible);
+        Assert.Equal("Normal", mood.SelectedItem);
+
+        // Turning off lighting disables the mood box; turning it back on re-enables it.
+        lighting.IsChecked = false;
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(mood.IsEnabled);
+        lighting.IsChecked = true;
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(mood.IsEnabled);
+
+        var normalLit = LitShown(window)!;
+        var normalFloor = Pixel(window, -32, -32);
+        byte[] ShareBytes()
+        {
+            var share = OpenShare(window);
+            share.FindControl<RadioButton>("RoomButton")!.IsChecked = true;
+            Dispatcher.UIThread.RunJobs();
+            var bytes = SharePicture.Png((SKBitmap)typeof(ShareWindow).GetField("_picture", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(share)!);
+            share.Close();
+            return bytes;
+        }
+        var normalShare = ShareBytes();
+
+        // Choosing Red alert updates settings, requests a new room picture, disposes the old one, and changes preview & share output.
+        mood.SelectedItem = "Red alert";
+        Dispatcher.UIThread.RunJobs();
+        WaitFor(() => LitShown(window) is { } next && !ReferenceEquals(next, normalLit) && Note(window) == "");
+
+        Assert.Equal(RoomMood.RedAlert, ((AppSettings)Field(window, "_settings")!).RoomMood);
+        Assert.Equal(IntPtr.Zero, normalLit.Below.Handle);
+        Assert.Equal(IntPtr.Zero, normalLit.Above.Handle);
+        var redFloor = Pixel(window, -32, -32);
+        Assert.NotEqual(normalFloor, redFloor);
+        Assert.True(redFloor.Blue < normalFloor.Blue, $"red alert blue {redFloor.Blue} should be lower than normal {normalFloor.Blue}");
+        Assert.NotEqual(normalShare, ShareBytes());
+
+        // Switching back to plain floor disables mood again.
+        floor.SelectedIndex = PlainItem;
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(mood.IsEnabled);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task Reload_rooms_picks_up_a_new_room_file_and_reports_a_broken_room_file_in_Messages() => OnWindow(TestRooms.Fork, (window, editor) =>
+    {
+        editor.PreviewJob = "Clerk";
+        var folder = UseRooms(window, TestRooms.Room);
+        Find<ComboBox>(window, "ZoomBox").SelectedItem = "2x";
+        Find<ComboBox>(window, "FloorBox").SelectedIndex = RoomItem;
+        WaitForRoom(window);
+
+        // Initially only bar.yml: RoomBox is hidden, Rooms button is visible.
+        Assert.False(RoomBox(window).IsVisible);
+        Assert.False(Find<TextBlock>(window, "RoomLabel").IsVisible);
+        Assert.True(Find<Button>(window, "RoomsButton").IsEffectivelyVisible);
+        var beforeReload = PictureShown(window)!;
+
+        // Drop a new valid room file into the rooms folder and trigger Reload rooms.
+        AddHallway(folder);
+        var reloadItem = Find<MenuItem>(window, "ReloadRoomsItem");
+        reloadItem.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+
+        // Old room picture was disposed cleanly; RoomBox now lists both rooms and is visible.
+        Assert.Equal(IntPtr.Zero, beforeReload.Below.Handle);
+        Assert.True(RoomBox(window).IsVisible);
+        Assert.True(Find<TextBlock>(window, "RoomLabel").IsVisible);
+        Assert.Equal(["By job", "Test bar", "Test hall"], RoomBox(window).ItemsSource!.Cast<string>());
+        WaitForRoom(window);
+
+        // Selecting the newly added room draws it.
+        ChooseRoomItem(window, "Test hall");
+        WaitFor(() => Pixel(window, -64 + 8, 56) == TestRooms.Blue);
+
+        // Drop a broken room file and reload: problem appears in Messages and status.
+        File.WriteAllText(Path.Combine(folder, "broken.yml"), "id: broken\n");
+        reloadItem.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Contains(Messages(window), m => m.StartsWith("Demo room: ", StringComparison.Ordinal) && m.Contains("broken.yml could not be read", StringComparison.Ordinal));
+        Assert.Contains("problem", Find<TextBlock>(window, "StatusText").Text ?? "", StringComparison.Ordinal);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task Open_rooms_folder_creates_the_folder_when_missing() => OnWindow(TestRooms.Fork, (window, _) =>
+    {
+        var missing = Path.Combine(TestData.Directory, "rooms-missing-" + Guid.NewGuid().ToString("N"));
+        Assert.False(Directory.Exists(missing));
+        typeof(MainWindow).GetField("_roomsFolder", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(window, missing);
+
+        Find<MenuItem>(window, "OpenRoomsFolderItem").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(Directory.Exists(missing));
+        return Task.CompletedTask;
+    });
 }
 
 /// <summary>
@@ -781,6 +896,62 @@ public class DemoRoomSettingsTests
             {
                 LoadSettings(window);
                 Assert.Equal(0, Rooms(window).SelectedIndex);
+                return Task.CompletedTask;
+            });
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("PAPERDOLL_DATA", before);
+            if (Directory.Exists(data))
+                Directory.Delete(data, true);
+        }
+    }
+
+    [Fact]
+    public async Task The_lighting_mood_is_kept_for_the_next_start_and_older_settings_default_to_Normal()
+    {
+        var data = Path.Combine(TestData.Directory, "room-mood-" + Guid.NewGuid().ToString("N"));
+        var before = Environment.GetEnvironmentVariable("PAPERDOLL_DATA");
+        Environment.SetEnvironmentVariable("PAPERDOLL_DATA", data);
+        static void LoadSettings(MainWindow window) =>
+            typeof(MainWindow).GetMethod("LoadSettings", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(window, []);
+        var settings = Path.Combine(data, "settings.json");
+        try
+        {
+            await OnWindow(TestRooms.Fork, (window, _) =>
+            {
+                LoadSettings(window);
+                window.FindControl<ComboBox>("FloorBox")!.SelectedIndex = DemoRoomTests.RoomItem;
+                window.FindControl<ComboBox>("MoodBox")!.SelectedItem = "Emergency blue";
+                Dispatcher.UIThread.RunJobs();
+                return Task.CompletedTask;
+            });
+            Assert.Equal(RoomMood.EmergencyBlue, JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(settings))!.RoomMood);
+
+            await OnWindow(TestRooms.Fork, (window, _) =>
+            {
+                LoadSettings(window);
+                var mood = window.FindControl<ComboBox>("MoodBox")!;
+                Assert.Equal("Emergency blue", mood.SelectedItem);
+                Assert.True(mood.IsEnabled);
+                return Task.CompletedTask;
+            });
+
+            // Older settings without RoomMood, and settings with an unknown value, default to Normal.
+            File.WriteAllText(settings, """{"Autosave":true,"Floor":2,"Lighting":true}""");
+            await OnWindow(TestRooms.Fork, (window, _) =>
+            {
+                LoadSettings(window);
+                Assert.Equal("Normal", window.FindControl<ComboBox>("MoodBox")!.SelectedItem);
+                return Task.CompletedTask;
+            });
+            File.WriteAllText(settings, """{"Autosave":true,"Floor":2,"Lighting":false,"RoomMood":99}""");
+            await OnWindow(TestRooms.Fork, (window, _) =>
+            {
+                LoadSettings(window);
+                var mood = window.FindControl<ComboBox>("MoodBox")!;
+                Assert.Equal("Normal", mood.SelectedItem);
+                Assert.False(mood.IsEnabled);
                 return Task.CompletedTask;
             });
         }

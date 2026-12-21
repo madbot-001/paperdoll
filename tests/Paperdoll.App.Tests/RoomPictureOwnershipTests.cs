@@ -102,5 +102,51 @@ public class RoomPictureOwnershipTests
         return Task.CompletedTask;
     });
 
+    [Fact]
+    public Task An_open_share_window_keeps_its_mood_lit_room_while_the_main_window_changes_mood() => OnWindow(TestRooms.Fork, (window, editor) =>
+    {
+        editor.PreviewJob = "Clerk";
+        var folder = Path.Combine(TestData.Directory, "rooms-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, "bar.yml"), TestRooms.LitRoom);
+        typeof(MainWindow).GetField("_roomsFolder", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(window, folder);
+        window.FindControl<ComboBox>("ZoomBox")!.SelectedItem = "2x";
+        window.FindControl<ComboBox>("FloorBox")!.SelectedIndex = DemoRoomTests.RoomItem;
+        DemoRoomTests.WaitFor(() => Kept(window) != null && DemoRoomTests.Note(window) == "");
+
+        var normalKept = Kept(window)!;
+        var moodBox = window.FindControl<ComboBox>("MoodBox")!;
+        moodBox.SelectedItem = "Red alert";
+        Dispatcher.UIThread.RunJobs();
+        DemoRoomTests.WaitFor(() => Kept(window) is { } next && !ReferenceEquals(next, normalKept) && DemoRoomTests.Note(window) == "");
+
+        var share = DemoRoomTests.OpenShare(window);
+        var request = (ShareRequest)Field(share, "_request")!;
+        share.FindControl<RadioButton>("RoomButton")!.IsChecked = true;
+        Dispatcher.UIThread.RunJobs();
+        byte[] Picture() => SharePictureBytes((SKBitmap)Field(share, "_picture")!);
+        var redAlertShare = Picture();
+
+        // Main window switches mood back to Normal: its old RedAlert pictures go, ShareWindow's copy stays intact.
+        var redAlertKept = Kept(window)!;
+        var redAlertLit = (RoomPicture)Field(window, "_room")!.GetType().GetField("Item4")!.GetValue(Field(window, "_room"))!;
+        moodBox.SelectedItem = "Normal";
+        Dispatcher.UIThread.RunJobs();
+        DemoRoomTests.WaitFor(() => Kept(window) is { } next && !ReferenceEquals(next, redAlertKept) && DemoRoomTests.Note(window) == "");
+
+        Assert.True(Gone(redAlertKept));
+        Assert.True(Gone(redAlertLit));
+        Assert.False(Gone(request.Room!.Picture));
+        share.FindControl<CheckBox>("CaptionBox")!.IsChecked = false;
+        share.FindControl<CheckBox>("CaptionBox")!.IsChecked = true;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(redAlertShare, Picture());
+
+        share.Close();
+        Assert.True(Gone(request.Room.Picture));
+        Assert.False(Gone(Kept(window)!));
+        return Task.CompletedTask;
+    });
+
     private static byte[] SharePictureBytes(SKBitmap picture) => Preview.SharePicture.Png(picture);
 }

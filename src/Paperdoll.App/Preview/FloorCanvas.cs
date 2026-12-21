@@ -1,9 +1,34 @@
 using Avalonia.Media.Imaging;
 using Paperdoll.Core.Editing;
+using Paperdoll.Core.Lighting;
 using Paperdoll.Core.Rooms;
 using SkiaSharp;
 
 namespace Paperdoll.App.Preview;
+
+/// <summary>The lighting moods offered in the UI and their labels.</summary>
+internal static class RoomMoods
+{
+    public static readonly RoomMood[] All =
+    [
+        RoomMood.Normal,
+        RoomMood.Dim,
+        RoomMood.RedAlert,
+        RoomMood.EmergencyBlue,
+        RoomMood.EmergencyGreen,
+    ];
+
+    public static RoomMood Normalize(RoomMood mood) => Enum.IsDefined(mood) ? mood : RoomMood.Normal;
+
+    public static string Label(RoomMood mood) => mood switch
+    {
+        RoomMood.Dim => "Dim",
+        RoomMood.RedAlert => "Red alert",
+        RoomMood.EmergencyBlue => "Emergency blue",
+        RoomMood.EmergencyGreen => "Emergency green",
+        _ => "Normal",
+    };
+}
 
 /// <summary>What the preview stands the character on.</summary>
 public enum FloorMode

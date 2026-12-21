@@ -126,6 +126,7 @@ public sealed class RoomScene : IDisposable
             foreach (var lit in _litItems.Values)
                 lit?.Image.Dispose();
             _litItems.Clear();
+            _litItemsLight = null;
         }
     }
 
@@ -146,6 +147,25 @@ public sealed class RoomScene : IDisposable
 
     /// <summary>The light over <see cref="Extent"/> at round start; null when no light shines or it could not be worked out.</summary>
     public LightField? Light { get; private set; }
+
+    // Mood-shaped light fields derived from Light, kept per mood so switching moods never recomputes shadows.
+    private readonly Lock _moodsLock = new();
+    private readonly Dictionary<RoomMood, LightField> _moodLights = [];
+
+    /// <summary>The room's light shaped for <paramref name="mood"/>; null when no light shines in the room.</summary>
+    public LightField? LightFor(RoomMood mood)
+    {
+        if (Light == null)
+            return null;
+        if (mood == RoomMood.Normal || !Enum.IsDefined(mood))
+            return Light;
+        lock (_moodsLock)
+        {
+            if (!_moodLights.TryGetValue(mood, out var shaped))
+                _moodLights[mood] = shaped = Light.WithMood(mood);
+            return shaped;
+        }
+    }
 
     /// <summary>Why the room's light could not be worked out, or null.</summary>
     public string? LightProblem { get; private set; }
@@ -371,20 +391,21 @@ public sealed class RoomScene : IDisposable
     /// their edges and the decals, then the entities, those under the character in one picture and
     /// those over it in the other. Nothing else is drawn; the pictures are transparent there.
     /// When <paramref name="lit"/> and the room has a <see cref="Light"/>, each picture is lit by it
-    /// as it is drawn, in the game's order, except <c>unshaded</c> layers, which keep their colour.
+    /// shaped for <paramref name="mood"/> as it is drawn, in the game's order, except <c>unshaded</c>
+    /// layers, which keep their colour.
     /// </summary>
-    public RoomPicture Paint(SKColor plate, bool lit = false)
+    public RoomPicture Paint(SKColor plate, bool lit = false, RoomMood mood = RoomMood.Normal)
     {
         lock (_drawing)
         {
             ObjectDisposedException.ThrowIf(IsDisposed, this);
-            return PaintNow(plate, lit);
+            return PaintNow(plate, lit, mood);
         }
     }
 
-    private RoomPicture PaintNow(SKColor plate, bool lit)
+    private RoomPicture PaintNow(SKColor plate, bool lit, RoomMood mood)
     {
-        var light = lit ? Light : null;
+        var light = lit ? LightFor(mood) : null;
         var extent = Extent();
         var width = (int)(extent.MaxX - extent.MinX) * (int)SpriteMath.PixelsPerTile;
         var height = (int)(extent.MaxY - extent.MinY) * (int)SpriteMath.PixelsPerTile;
@@ -467,18 +488,18 @@ public sealed class RoomScene : IDisposable
     /// edges, decals and entities are lit at 32 pixels a tile, as <see cref="Paint"/> lights them,
     /// and kept, so drawing again with the characters moved lights only the characters.
     /// </summary>
-    public GroupRoomPicture PaintGroup(SKColor plate, IReadOnlyList<PlacedCharacter> cast, bool lit = false, int zoom = 1)
+    public GroupRoomPicture PaintGroup(SKColor plate, IReadOnlyList<PlacedCharacter> cast, bool lit = false, int zoom = 1, RoomMood mood = RoomMood.Normal)
     {
         lock (_drawing)
         {
             ObjectDisposedException.ThrowIf(IsDisposed, this);
-            return PaintGroupNow(plate, cast, lit, zoom);
+            return PaintGroupNow(plate, cast, lit, zoom, mood);
         }
     }
 
-    private GroupRoomPicture PaintGroupNow(SKColor plate, IReadOnlyList<PlacedCharacter> cast, bool lit, int zoom)
+    private GroupRoomPicture PaintGroupNow(SKColor plate, IReadOnlyList<PlacedCharacter> cast, bool lit, int zoom, RoomMood mood)
     {
-        var light = lit ? Light : null;
+        var light = lit ? LightFor(mood) : null;
         var extent = GroupExtent(cast);
         var size = SpriteMath.PixelsPerTile * zoom;
         var width = (int)((extent.MaxX - extent.MinX) * size);
@@ -562,11 +583,20 @@ public sealed class RoomScene : IDisposable
 
     // Each shaded entity picture lit at 32 pixels a tile, as Paint lights it, with the pixel of
     // the world its top-left corner falls on; it never moves, so a drag draws it from here.
+    // Rebuilt when the light field (such as the lighting mood) changes, disposing the previous ones.
+    private LightField? _litItemsLight;
     private readonly Dictionary<DrawItem, (SKImage Image, int Left, int Top)?> _litItems = [];
 
     // An entity's picture lit where it stands, laid down scaled up whole pixel by whole pixel.
     private void PaintLitItem(SKCanvas canvas, DrawItem item, SKSamplingOptions sampling, LightField light, Box extent, float size)
     {
+        if (!ReferenceEquals(_litItemsLight, light))
+        {
+            foreach (var old in _litItems.Values)
+                old?.Image.Dispose();
+            _litItems.Clear();
+            _litItemsLight = light;
+        }
         if (!_litItems.TryGetValue(item, out var lit))
             _litItems[item] = lit = LightItem(item, sampling, light);
         if (lit is not { } found)

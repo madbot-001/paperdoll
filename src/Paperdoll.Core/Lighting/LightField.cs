@@ -116,7 +116,7 @@ public sealed class LightField
     /// are open to space, which a station leaves unroofed. Runs in parallel.
     /// </summary>
     public static LightField Compute(Box bounds, IReadOnlyList<LightSource> lights, Occluders occluders, Func<int, int, bool> isSpace,
-        CancellationToken ct = default)
+        CancellationToken ct = default, RoomMood mood = RoomMood.Normal)
     {
         var tilesWide = bounds.MaxX - bounds.MinX;
         var tilesHigh = bounds.MaxY - bounds.MinY;
@@ -139,7 +139,32 @@ public sealed class LightField
                 inside[j * field._width + i] = occluders.Contains(field.Centre(i, j));
         }
         field.Blur(BleedBlur, BleedGain, inside);
-        return field;
+        return mood == RoomMood.Normal ? field : field.WithMood(mood);
+    }
+
+    /// <summary>
+    /// Returns a light field shaped for <paramref name="mood"/> without changing this one.
+    /// <see cref="RoomMood.Normal"/> (or an unknown value) returns this field unchanged.
+    /// </summary>
+    public LightField WithMood(RoomMood mood)
+    {
+        if (mood == RoomMood.Normal || !Enum.IsDefined(mood))
+            return this;
+        var style = RoomMoodStyle.For(mood);
+        var scaleR = FromSrgb(style.LightTint.R) * style.Energy;
+        var scaleG = FromSrgb(style.LightTint.G) * style.Energy;
+        var scaleB = FromSrgb(style.LightTint.B) * style.Energy;
+        var ambR = FromSrgb(style.AmbientTint.R) * style.AmbientEnergy;
+        var ambG = FromSrgb(style.AmbientTint.G) * style.AmbientEnergy;
+        var ambB = FromSrgb(style.AmbientTint.B) * style.AmbientEnergy;
+        var shaped = new LightField(Bounds, SamplesPerTile);
+        for (var i = 0; i < _rgb.Length; i += 3)
+        {
+            shaped._rgb[i] = _rgb[i] * scaleR + ambR;
+            shaped._rgb[i + 1] = _rgb[i + 1] * scaleG + ambG;
+            shaped._rgb[i + 2] = _rgb[i + 2] * scaleB + ambB;
+        }
+        return shaped;
     }
 
     // The most samples a tile, up to the engine's, that keeps the lights' work within MaxWork.

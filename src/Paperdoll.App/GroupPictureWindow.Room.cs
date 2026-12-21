@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Paperdoll.App.Preview;
 using Paperdoll.Core.Editing;
+using Paperdoll.Core.Lighting;
 using Paperdoll.Core.Rendering;
 using Paperdoll.Core.Rooms;
 using SkiaSharp;
@@ -28,7 +29,7 @@ public partial class GroupPictureWindow
     private CancellationTokenSource? _roomCancel;
     // The room as last drawn with the cast in it, and what it was drawn for, so words and names
     // alone do not draw it again.
-    private (RoomScene Scene, bool Lit, int Zoom, Box Crop, List<PlacedCharacter> Cast, SKBitmap Area)? _roomArea;
+    private (RoomScene Scene, bool Lit, int Zoom, Box Crop, List<PlacedCharacter> Cast, SKBitmap Area, RoomMood Mood)? _roomArea;
     // Where the room lies in the picture: the tiles shown, the zoom and the room's left edge.
     private (Box Crop, int Zoom, int Left)? _roomView;
     // The four facings in clockwise order, for turning with the wheel or right-click.
@@ -62,6 +63,8 @@ public partial class GroupPictureWindow
         RoomShownBox.ItemsSource = new[] { "Close round the characters", "Whole room" };
         RoomShownBox.SelectedIndex = Math.Max(0, Array.IndexOf(RoomViews, options.RoomTiles));
         LightingBox.IsChecked = options.Lit;
+        MoodBox.ItemsSource = RoomMoods.All.Select(RoomMoods.Label).ToList();
+        MoodBox.SelectedIndex = Math.Max(0, Array.IndexOf(RoomMoods.All, RoomMoods.Normalize(options.Mood)));
         ShowLayout();
     }
 
@@ -73,6 +76,7 @@ public partial class GroupPictureWindow
         LineupPanel.IsVisible = !room;
         BackgroundPanel.IsVisible = !room;
         RoomPanel.IsVisible = room;
+        MoodBox.IsEnabled = room && LightingBox.IsChecked == true;
         if (!room)
             _hoverSquare = null;
         // In a lineup the cast's order is where each stands; in the room it is only the list's.
@@ -232,6 +236,7 @@ public partial class GroupPictureWindow
         var placed = Placed();
         var crop = _drag?.Crop ?? Crop(scene, placed);
         var lit = _options.Lit && scene.Light != null;
+        var mood = RoomMoods.Normalize(_options.Mood);
         var names = _cast.OrderBy(c => c.Member.Place?.X).ThenByDescending(c => c.Member.Place?.Y).Select(c => c.Member.Name).ToList();
 
         var tiles = scene.CreditsWithin(crop);
@@ -253,10 +258,10 @@ public partial class GroupPictureWindow
                 break;
         }
 
-        if (_roomArea is not { } drawn || drawn.Scene != scene || drawn.Lit != lit || drawn.Zoom != zoom || drawn.Crop != crop || !drawn.Cast.SequenceEqual(placed))
+        if (_roomArea is not { } drawn || drawn.Scene != scene || drawn.Lit != lit || (lit && drawn.Mood != mood) || drawn.Zoom != zoom || drawn.Crop != crop || !drawn.Cast.SequenceEqual(placed))
         {
             _roomArea?.Area.Dispose();
-            using var painted = scene.PaintGroup(FloorCanvas.Plate, placed, lit, zoom).Picture;
+            using var painted = scene.PaintGroup(FloorCanvas.Plate, placed, lit, zoom, mood).Picture;
             var tile = 32 * zoom;
             var extent = scene.GroupExtent(placed);
             var area = new SKBitmap((int)((crop.MaxX - crop.MinX) * tile), (int)((crop.MaxY - crop.MinY) * tile), SKColorType.Rgba8888, SKAlphaType.Premul);
@@ -265,7 +270,7 @@ public partial class GroupPictureWindow
                 canvas.Clear(Space);
                 canvas.DrawBitmap(painted, (extent.MinX - crop.MinX) * tile, (crop.MaxY - extent.MaxY) * tile);
             }
-            _roomArea = drawn = (scene, lit, zoom, crop, placed, area);
+            _roomArea = drawn = (scene, lit, zoom, crop, placed, area, mood);
         }
 
         _picture?.Dispose();

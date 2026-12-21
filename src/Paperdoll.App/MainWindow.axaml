@@ -125,13 +125,30 @@
                   <ComboBoxItem Content="Demo room" />
                 </ComboBox>
               </StackPanel>
-              <!-- Only the demo room has lamps to light, and a room to choose when there is more than one. -->
-              <StackPanel Name="DemoRoomControls" Orientation="Horizontal" Spacing="4" IsVisible="False">
-                <TextBlock Name="RoomLabel" Classes="hint" Text="Room" VerticalAlignment="Center" />
-                <ComboBox Name="RoomBox" Width="110" MinHeight="18" Height="18" Padding="4,0" FontSize="11" IsEnabled="False"
-                          SelectionChanged="OnRoomChosen" ToolTip.Tip="The demo room to show: the one for the previewed job, or one room whatever the job" />
-                <CheckBox Name="LightingBox" Content="Lighting" IsChecked="True" FontSize="11" MinHeight="18" IsEnabled="False"
-                          IsCheckedChanged="OnLightingToggled" ToolTip.Tip="Light the demo room by its own lamps, as in the game, with shadows; off draws it evenly lit" />
+              <!-- Only the demo room has lamps to light, lighting moods, rooms actions, and a room picker when there is more than one. -->
+              <StackPanel Name="DemoRoomControls" IsVisible="False">
+                <WrapPanel ItemSpacing="6" LineSpacing="3">
+                  <StackPanel Name="RoomPickerPanel" Orientation="Horizontal" Spacing="4">
+                    <TextBlock Name="RoomLabel" Classes="hint" Text="Room" VerticalAlignment="Center" />
+                    <ComboBox Name="RoomBox" Width="110" MinHeight="18" Height="18" Padding="4,0" FontSize="11" IsEnabled="False"
+                              SelectionChanged="OnRoomChosen" ToolTip.Tip="The demo room to show: the one for the previewed job, or one room whatever the job" />
+                  </StackPanel>
+                  <StackPanel Orientation="Horizontal" Spacing="4">
+                    <CheckBox Name="LightingBox" Content="Lighting" IsChecked="True" FontSize="11" MinHeight="18" IsEnabled="False"
+                              IsCheckedChanged="OnLightingToggled" ToolTip.Tip="Light the demo room by its own lamps, as in the game, with shadows; off draws it evenly lit" />
+                    <ComboBox Name="MoodBox" Width="114" MinHeight="18" Height="18" Padding="4,0" FontSize="11" IsEnabled="False"
+                              SelectionChanged="OnMoodChosen" ToolTip.Tip="Lighting mood for the lit demo room" />
+                    <Button Name="RoomsButton" Classes="small" Content="Rooms ▾" Padding="5,0"
+                            ToolTip.Tip="Open the user rooms folder or reload room files">
+                      <Button.Flyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                          <MenuItem Name="OpenRoomsFolderItem" Header="Open rooms folder" Click="OnOpenRoomsFolder" />
+                          <MenuItem Name="ReloadRoomsItem" Header="Reload rooms" Click="OnReloadRooms" />
+                        </MenuFlyout>
+                      </Button.Flyout>
+                    </Button>
+                  </StackPanel>
+                </WrapPanel>
               </StackPanel>
               <TextBlock Name="FloorNote" Classes="hint" FontSize="11" MaxWidth="320" TextWrapping="Wrap" IsVisible="False" />
             </WrapPanel>
