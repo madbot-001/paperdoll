@@ -65,7 +65,7 @@ dotnet test
 ```
 
 `tools/publish.sh` makes the builds above in `publish/`, one per system. Pushing a version tag
-(`v0.2.0`, the same as `<Version>` in `Directory.Build.props`) has GitHub test and build them and
+(`v0.3.0`, the same as `<Version>` in `Directory.Build.props`) has GitHub test and build them and
 make a draft release with the builds and their checksums, to be published by hand.
 
 Some tests are skipped unless you ask for them. `PAPERDOLL_NETWORK_TESTS=1` runs the ones that
