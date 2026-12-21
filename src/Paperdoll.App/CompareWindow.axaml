@@ -1,0 +1,82 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:app="using:Paperdoll.App"
+        x:Class="Paperdoll.App.CompareWindow"
+        Icon="/Assets/icon.png"
+        Title="Compare"
+        Width="920" Height="560" MinWidth="680" MinHeight="400" WindowStartupLocation="CenterOwner">
+  <Window.Styles>
+    <!-- Rule fixes in amber, as warnings are elsewhere; added and removed tinted green and red. -->
+    <Style Selector="DataGridRow.fix">
+      <Setter Property="Background" Value="{StaticResource WarningBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource AmberBrush}" />
+    </Style>
+    <Style Selector="DataGridRow.added">
+      <Setter Property="Foreground" Value="#9CCB8E" />
+    </Style>
+    <Style Selector="DataGridRow.removed">
+      <Setter Property="Foreground" Value="#D98E8E" />
+    </Style>
+    <Style Selector="Border.picture">
+      <Setter Property="Background" Value="{StaticResource FieldBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource SoftLineBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Height" Value="104" />
+    </Style>
+  </Window.Styles>
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Classes="filterbar">
+      <DockPanel>
+        <TextBlock DockPanel.Dock="Right" Name="SummaryText" Classes="mono" VerticalAlignment="Center" Margin="8,0,4,0" />
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <TextBlock Classes="hint" Text="Compare with" />
+          <ComboBox Name="ModeBox" Width="140" SelectionChanged="OnModeChanged">
+            <ComboBoxItem Content="Saved file" />
+            <ComboBoxItem Content="Other .yml file..." />
+            <ComboBoxItem Content="Another fork" />
+          </ComboBox>
+          <Button Name="ChooseFileButton" Content="Choose..." Click="OnChooseFile" IsVisible="False"
+                  ToolTip.Tip="Pick a character file on this computer to compare with" />
+          <ComboBox Name="ForkPicker" Width="150" SelectionChanged="OnForkPicked" IsVisible="False" PlaceholderText="Downloaded fork"
+                    ToolTip.Tip="Forks already downloaded; nothing is downloaded to preview" />
+          <TextBlock Name="SourceText" Classes="hint" MaxWidth="220" TextTrimming="CharacterEllipsis" />
+          <CheckBox Name="OnlyChangesBox" Content="Only changes" IsCheckedChanged="OnFilterChanged"
+                    ToolTip.Tip="Hide the rule fixes and list only what differs" />
+          <TextBox Name="SearchBox" Width="130" PlaceholderText="Search" MinHeight="20" TextChanged="OnFilterChanged" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+    <DockPanel DockPanel.Dock="Bottom" Margin="8,6">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+        <Button Name="SwitchButton" Classes="primary" Content="Switch to this fork" Click="OnSwitch" IsVisible="False" IsEnabled="False"
+                ToolTip.Tip="Close and load this fork, fitting the character to it as shown" />
+        <Button Content="Close" Width="80" Click="OnClose" IsCancel="True" />
+      </StackPanel>
+      <TextBlock Name="StatusText" Classes="hint" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+    </DockPanel>
+    <Grid ColumnDefinitions="136,*" Margin="6,6,6,0">
+      <StackPanel Spacing="3" Margin="0,0,6,0">
+        <TextBlock Name="BeforeLabel" Classes="hint" Text="Before" />
+        <Border Classes="picture">
+          <Image Name="BeforeImage" Stretch="Uniform" StretchDirection="Both" Margin="4" RenderOptions.BitmapInterpolationMode="None" />
+        </Border>
+        <TextBlock Name="AfterLabel" Classes="hint" Text="After" Margin="0,6,0,0" />
+        <Border Classes="picture">
+          <Image Name="AfterImage" Stretch="Uniform" StretchDirection="Both" Margin="4" RenderOptions.BitmapInterpolationMode="None" />
+        </Border>
+      </StackPanel>
+      <Border Grid.Column="1" Classes="pane">
+        <DataGrid Name="DiffGrid" IsReadOnly="True" SelectionMode="Single" CanUserSortColumns="False" x:DataType="app:CompareRow">
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="" Binding="{Binding Mark}" Width="22" />
+            <DataGridTextColumn Header="Area" Binding="{Binding Area}" Width="90" />
+            <DataGridTextColumn Header="Field" Binding="{Binding Field}" Width="150" />
+            <DataGridTextColumn Header="Before" Binding="{Binding Before}" Width="*" />
+            <DataGridTextColumn Header="After" Binding="{Binding After}" Width="*" />
+            <DataGridTextColumn Header="Note" Binding="{Binding Note}" Width="*" />
+          </DataGrid.Columns>
+        </DataGrid>
+      </Border>
+    </Grid>
+  </DockPanel>
+</Window>
