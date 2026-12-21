@@ -681,4 +681,41 @@ public class LoadoutRulesTests
         Assert.Equal(0.25f, dark.ToHsl().L, 0.01f);
         Assert.Equal(Rendering.Rgba.Parse("#3366AA"), Editing.EditorSession.CustomizationColor(Rendering.Rgba.Parse("#3366AA")));
     }
+
+    [Fact]
+    public void Monolith_drops_mismatched_roles_and_repeated_loadout_entries()
+    {
+        var monolithLike = Fork with { StrictLoadouts = true };
+        var file = File("  _loadouts:\n"
+            + "    JobJanitor:\n"
+            + "      role: JobJanitor\n"
+            + "      inventoryLayout:\n"
+            + "      - item: Cap\n"
+            + "        index: 0\n"
+            + "        slot: head\n"
+            + "      selectedLoadouts:\n"
+            + "        Trinkets:\n"
+            + "        - prototype: Lighter\n"
+            + "        - prototype: Lighter\n"
+            + "        - prototype: Coin\n"
+            + "    JobMime:\n"
+            + "      role: JobJanitor\n"
+            + "      selectedLoadouts: {}\n");
+
+        var fixes = Profiles.CharacterRules.EnsureValid(file, Catalog, monolithLike, outfits: Outfits);
+
+        Assert.Contains(fixes, f => f.Field == "loadouts" && f.Message.Contains("JobMime names role JobJanitor", StringComparison.Ordinal));
+        Assert.Contains(fixes, f => f.Field == "loadouts" && f.Message.Contains("repeated entries removed", StringComparison.Ordinal));
+        Assert.Equal(["Lighter", "Coin"], file.LoadoutEntries("JobJanitor", "Trinkets").Select(e => e.Prototype));
+        Assert.DoesNotContain("JobMime:", file.ToYaml(), StringComparison.Ordinal);
+        Assert.Contains("inventoryLayout:", file.ToYaml(), StringComparison.Ordinal);
+
+        // Upstream-style forks keep filling in role instead of dropping it.
+        var upstream = File("  _loadouts:\n"
+            + "    JobJanitor:\n"
+            + "      role: JobWrong\n"
+            + "      selectedLoadouts: {}\n");
+        Profiles.CharacterRules.EnsureValid(upstream, Catalog, Fork, outfits: Outfits);
+        Assert.Contains("role: JobJanitor", upstream.ToYaml(), StringComparison.Ordinal);
+    }
 }

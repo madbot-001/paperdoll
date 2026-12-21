@@ -71,6 +71,12 @@ public sealed record ForkInfo(
 
     /// <summary>How a marking's colours are fitted when it has gained or lost sprites (<c>MarkingManager.EnsureValidColors</c>).</summary>
     public MarkingColorRepair MarkingColorRepair { get; init; } = MarkingColorRepair.RepeatLast;
+
+    /// <summary>
+    /// Whether saved loadouts drop entries whose <c>role</c> disagrees with the map key and remove
+    /// repeated prototype entries within a group before enforcing <c>maxLimit</c> (Monolith).
+    /// </summary>
+    public bool StrictLoadouts { get; init; }
 }
 
 /// <summary>What a fork does with a marking's colours when their number no longer matches its sprites.</summary>

@@ -198,7 +198,7 @@ public static partial class CharacterRules
         {
             CheckJobPriorities(file, outfits, fixes);
             CheckAntags(file, outfits, fixes);
-            LoadoutRules.Check(file, outfits, speciesId, fixes, fork.Extras.HasFlag(ProfileExtras.ItemCustomization));
+            LoadoutRules.Check(file, outfits, speciesId, fixes, fork.Extras.HasFlag(ProfileExtras.ItemCustomization), fork.StrictLoadouts);
         }
         if (traits != null)
             CheckTraits(file, traits, fork.TraitRules, fixes);

@@ -13,7 +13,7 @@ namespace Paperdoll.Core.Profiles;
 /// </summary>
 internal static class LoadoutRules
 {
-    public static void Check(CharacterFile file, OutfitCatalog outfits, string species, List<RuleFix> fixes, bool customizable = false)
+    public static void Check(CharacterFile file, OutfitCatalog outfits, string species, List<RuleFix> fixes, bool customizable = false, bool strictLoadouts = false)
     {
         if (!file.Profile.Children.TryGetValue(new YamlScalarNode("_loadouts"), out var node) || node is not YamlMappingNode roles)
             return;
@@ -35,12 +35,19 @@ internal static class LoadoutRules
                 continue;
             }
 
-            // The game sets the role from the key before checking, so a missing one is filled in.
+            // Monolith drops saved role entries whose explicit role disagrees with the key; upstream fills it in.
+            var savedRole = CharacterFile.NullableScalar(role, "role");
+            if (strictLoadouts && savedRole != null && savedRole != roleId)
+            {
+                roles.Children.Remove(key);
+                notes.Add($"{roleId} names role {savedRole}, so its loadout was removed");
+                continue;
+            }
             if (CharacterFile.Scalar(role, "role") != roleId)
                 role.Children[new YamlScalarNode("role")] = new YamlScalarNode(roleId);
 
             CheckName(role, roleId, outfits, notes);
-            CheckGroups(role, roleId, groupIds, outfits, species, notes);
+            CheckGroups(role, roleId, groupIds, outfits, species, notes, strictLoadouts);
             if (customizable)
                 WriteCustomizationFields(role);
         }
@@ -97,7 +104,7 @@ internal static class LoadoutRules
         }
     }
 
-    private static void CheckGroups(YamlMappingNode role, string roleId, IReadOnlyList<string> groupIds, OutfitCatalog outfits, string species, List<string> notes)
+    private static void CheckGroups(YamlMappingNode role, string roleId, IReadOnlyList<string> groupIds, OutfitCatalog outfits, string species, List<string> notes, bool strictLoadouts)
     {
         if (!role.Children.TryGetValue(new YamlScalarNode("selectedLoadouts"), out var selectedNode) || selectedNode is not YamlMappingNode selected)
             role.Children[new YamlScalarNode("selectedLoadouts")] = selected = new YamlMappingNode();
@@ -121,8 +128,16 @@ internal static class LoadoutRules
             }
 
             var entries = (value as YamlSequenceNode)?.Children.OfType<YamlMappingNode>().ToList() ?? [];
-            var kept = group.MaxLimit > 0 ? entries.Take(group.MaxLimit).ToList() : entries.ToList();
-            if (kept.Count < entries.Count)
+            var candidates = entries;
+            if (strictLoadouts)
+            {
+                var seen = new HashSet<string>(StringComparer.Ordinal);
+                candidates = entries.Where(e => CharacterFile.Scalar(e, "prototype") is not { } id || seen.Add(id)).ToList();
+                if (candidates.Count < entries.Count)
+                    notes.Add($"{groupId} had repeated entries removed");
+            }
+            var kept = group.MaxLimit > 0 ? candidates.Take(group.MaxLimit).ToList() : candidates.ToList();
+            if (kept.Count < candidates.Count)
                 notes.Add($"{groupId} takes at most {group.MaxLimit}");
             for (var i = kept.Count - 1; i >= 0; i--)
             {
