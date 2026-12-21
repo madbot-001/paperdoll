@@ -19,13 +19,15 @@ public partial class MainWindow
         {
             var session = _session;
             var name = string.IsNullOrWhiteSpace(session.File.Name) ? "Unnamed" : session.File.Name.Trim();
-            var sides = new[] { Direction.South, Direction.North, Direction.East, Direction.West }.Select(d => session.Render(d)).ToList();
+            var facings = new[] { Direction.South, Direction.North, Direction.East, Direction.West };
+            var sides = facings.Select(d => session.Render(d)).ToList();
             // The demo room as the preview shows it; the picture credits what of it it draws. The
             // share window gets pictures of its own, which stay while this window changes room.
             var room = _roomShown is { } shown
                 ? new ShareRoom(shown.Scene, shown.Picture.Copy(), ShareCredit, pictures => FullCredits(name, pictures, $"The {shown.Scene.Room.Name} demo room around the character:"))
                 : null;
-            var request = new ShareRequest(sides, session.SpriteScale(), new Preview.ShareText(name, ShareSubtitle(), ShareCredit([])), FullCredits(name, [], null), name + ".png", room);
+            var request = new ShareRequest(sides, session.SpriteScale(), new Preview.ShareText(name, ShareSubtitle(), ShareCredit([])), FullCredits(name, [], null), name + ".png", room,
+                session.Timeline(), seconds => facings.Select(d => session.Render(d, seconds)).ToList());
             await new ShareWindow(request, _settings.Share ?? new(), options =>
             {
                 _settings = _settings with { Share = options };

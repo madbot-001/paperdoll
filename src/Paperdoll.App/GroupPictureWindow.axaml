@@ -73,6 +73,13 @@
           <TextBlock Classes="hint" Text="Size" VerticalAlignment="Center" />
           <ComboBox Name="SizeBox" Grid.Column="1" HorizontalAlignment="Stretch" SelectionChanged="OnSelectionChanged" />
         </Grid>
+        <!-- Shown only when something on a cast member moves. -->
+        <Grid Name="TimePanel" ColumnDefinitions="64,*" RowDefinitions="Auto,Auto" Margin="0,3,0,0" IsVisible="False">
+          <TextBlock Classes="hint" Text="Time" VerticalAlignment="Center" />
+          <Slider Name="TimeSlider" Grid.Column="1" Classes="scrub" Minimum="0" Maximum="1" SmallChange="1" LargeChange="1" TickFrequency="1" IsSnapToTickEnabled="True"
+                  ToolTip.Tip="The moment in the characters' animations the picture shows" />
+          <TextBlock Name="TimeText" Grid.Row="1" Grid.Column="1" Classes="hint" />
+        </Grid>
         <StackPanel Name="BackgroundPanel" Spacing="3">
           <TextBlock Classes="hint" Text="Background" Margin="0,4,0,0" />
           <RadioButton Name="FloorButton" GroupName="background" Content="Station floor" IsChecked="True" IsCheckedChanged="OnOptionChanged" />

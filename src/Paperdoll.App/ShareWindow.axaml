@@ -8,7 +8,7 @@
     <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
         <Button Name="CopyButton" Content="Copy picture" Click="OnCopy" ToolTip.Tip="Copy the picture, to paste wherever you want to share it" />
-        <Button Classes="primary" Content="Save as PNG..." Click="OnSave" />
+        <Button Name="SaveButton" Classes="primary" Content="Save as PNG..." Click="OnSave" />
         <Button Content="Close" Width="80" Click="OnClose" IsCancel="True" />
       </StackPanel>
       <TextBlock Name="StatusText" Classes="hint" VerticalAlignment="Center" TextWrapping="Wrap" />
@@ -33,6 +33,18 @@
       <CheckBox Name="CreditBox" Content="Sprite credit" IsCheckedChanged="OnOptionChanged" />
       <Button Name="CopyCreditsButton" Classes="small" Content="Copy full credits" Click="OnCopyCredits" HorizontalAlignment="Left" Margin="0,4,0,0"
               ToolTip.Tip="Every sprite in the picture with its licence and authors, to post along with it" />
+      <!-- Shown only when something on the character moves. -->
+      <StackPanel Name="AnimationPanel" Spacing="3" Margin="0,8,0,0" IsVisible="False">
+        <DockPanel>
+          <TextBlock Name="FrameText" DockPanel.Dock="Right" Classes="hint" VerticalAlignment="Center" />
+          <TextBlock Classes="hint" Text="Frame" VerticalAlignment="Center" />
+        </DockPanel>
+        <Slider Name="FrameSlider" Classes="scrub" Minimum="0" Maximum="1" SmallChange="1" LargeChange="1" TickFrequency="1" IsSnapToTickEnabled="True"
+                ToolTip.Tip="The moment in the animation to show, copy or save as a still picture" />
+        <CheckBox Name="AnimatedBox" Content="Animated PNG" IsCheckedChanged="OnAnimatedChanged"
+                  ToolTip.Tip="Save every frame, looping, as an animated PNG; browsers and most chat apps play it" />
+        <TextBlock Name="AnimatedText" Classes="hint" TextWrapping="Wrap" IsVisible="False" />
+      </StackPanel>
       <TextBlock Classes="hint" TextWrapping="Wrap" Margin="0,12,0,0"
                  Text="The character is drawn as the preview shows it; set clothes and the job there." />
       <TextBlock Classes="hint" TextWrapping="Wrap" Margin="0,6,0,0"

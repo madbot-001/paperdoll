@@ -272,6 +272,10 @@ public sealed partial class PaperdollRenderer
     public bool IsEntityAnimated(string entityId, Direction direction) =>
         EntitySprite.Layers(prototypes, entityId).Any(layer => State(layer.Sprite)?.IsAnimated(direction) == true);
 
+    /// <summary>The frame delays of each sprite drawn for a plain entity facing this way, for <see cref="AnimationTimeline"/>.</summary>
+    public IEnumerable<IReadOnlyList<float>> EntityFrameDelays(string entityId, Direction direction) =>
+        FrameDelays(EntitySprite.Layers(prototypes, entityId), direction);
+
     // A marking's shaders (MarkingPrototype.Shaders, by sprite state) as VisualBodySystem.ApplyMarkings
     // sets them on its layers (Content.Client/Body/VisualBodySystem.cs).
     private static bool Unshaded(MarkingInfo marking, SpriteRef sprite) =>
@@ -483,6 +487,13 @@ public sealed partial class PaperdollRenderer
     /// <summary>Whether anything drawn for the character moves when facing this way.</summary>
     public bool IsAnimated(CharacterLook look, Direction direction, IReadOnlyDictionary<string, string>? outfit = null) =>
         Layers(look, outfit).Any(layer => State(layer.Sprite)?.IsAnimated(direction) == true);
+
+    /// <summary>The frame delays of each sprite drawn for the character facing this way, for <see cref="AnimationTimeline"/>.</summary>
+    public IEnumerable<IReadOnlyList<float>> FrameDelays(CharacterLook look, Direction direction, IReadOnlyDictionary<string, string>? outfit = null) =>
+        FrameDelays(Layers(look, outfit), direction);
+
+    private IEnumerable<IReadOnlyList<float>> FrameDelays(IEnumerable<DrawnLayer> layers, Direction direction) =>
+        layers.Select(layer => State(layer.Sprite)?.FrameDelays(direction)).OfType<IReadOnlyList<float>>().ToList();
 
     private RsiState? State(SpriteRef sprite) =>
         sprite.State != null && Meta(sprite.Rsi) is { } meta && meta.States.TryGetValue(sprite.State, out var state) ? state : null;

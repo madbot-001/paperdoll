@@ -29,6 +29,9 @@ public sealed record RsiState(string Name, int Directions, IReadOnlyList<int> Fr
     /// <summary>Whether the state plays more than one frame facing this way.</summary>
     public bool IsAnimated(Direction direction) => DelaysFor(direction) is { Count: > 1 };
 
+    /// <summary>How long each frame shows facing this way, in seconds; empty when not given.</summary>
+    public IReadOnlyList<float> FrameDelays(Direction direction) => DelaysFor(direction) ?? [];
+
     /// <summary>Frame index at a given time; animations loop.</summary>
     public int FrameAt(Direction direction, double seconds)
     {
