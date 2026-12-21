@@ -1,0 +1,74 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:app="using:Paperdoll.App"
+        x:Class="Paperdoll.App.QuickJumpWindow"
+        Icon="/Assets/icon.png"
+        Title="Jump to"
+        Width="540" Height="380"
+        Topmost="False"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner">
+  <DockPanel>
+    <Border Classes="filterbar" DockPanel.Dock="Top" Padding="8,7">
+      <TextBox Name="QueryBox"
+               PlaceholderText="Jump to tab, action, species, job, trait, marking, or item..."
+               MinHeight="24"
+               FontSize="12" />
+    </Border>
+
+    <Border Classes="statusbar" DockPanel.Dock="Bottom">
+      <DockPanel>
+        <TextBlock DockPanel.Dock="Right"
+                   Classes="hint"
+                   Text="↑↓ select  ·  Enter jump  ·  Esc close"
+                   Margin="8,0" />
+        <TextBlock Name="CountText" Classes="hint" Margin="8,0" />
+      </DockPanel>
+    </Border>
+
+    <Border Classes="pane" BorderThickness="0">
+      <Panel>
+        <ListBox Name="ResultsList"
+                 SelectionMode="Single"
+                 DoubleTapped="OnResultsDoubleTapped"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="app:QuickJumpItem">
+              <Grid ColumnDefinitions="*,Auto" Margin="3,2">
+                <StackPanel Spacing="1" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding Title}"
+                             FontWeight="SemiBold"
+                             TextTrimming="CharacterEllipsis" />
+                  <TextBlock Text="{Binding Subtitle}"
+                             IsVisible="{Binding HasSubtitle}"
+                             FontSize="11"
+                             Opacity="0.72"
+                             TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <Border Grid.Column="1"
+                        Background="#2A3037"
+                        BorderBrush="#3B434C"
+                        BorderThickness="1"
+                        CornerRadius="2"
+                        Padding="5,1"
+                        Margin="10,0,0,0"
+                        VerticalAlignment="Center">
+                  <TextBlock Text="{Binding KindLabel}"
+                             Classes="mono"
+                             FontSize="10"
+                             Foreground="#AEB7C2" />
+                </Border>
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+        <TextBlock Name="EmptyText"
+                   Text="No matching targets."
+                   Classes="hint"
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Center"
+                   IsVisible="False" />
+      </Panel>
+    </Border>
+  </DockPanel>
+</Window>
