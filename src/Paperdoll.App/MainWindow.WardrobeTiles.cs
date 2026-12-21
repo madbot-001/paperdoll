@@ -238,7 +238,7 @@ public partial class MainWindow
     // Each call starts the wait afresh, so a scroll in motion fetches nothing until it rests.
     private async void ScheduleWardrobeIcons()
     {
-        if (_session?.Look == null || !WardrobeTiles.IsVisible || _tab != EditorTab.Wardrobe)
+        if (_closed || _session?.Look == null || !WardrobeTiles.IsVisible || _tab != EditorTab.Wardrobe)
             return;
         _iconWait?.Cancel();
         var wait = _iconWait = new CancellationTokenSource();
@@ -250,9 +250,12 @@ public partial class MainWindow
         {
             return;
         }
-        if (_iconWait == wait)
-            _iconWait = null;
-        wait.Dispose();
+        finally
+        {
+            if (_iconWait == wait)
+                _iconWait = null;
+            wait.Dispose();
+        }
         RunWardrobeIcons();
     }
 
@@ -270,7 +273,7 @@ public partial class MainWindow
     private async void RunWardrobeIcons()
     {
         var session = _session;
-        if (session?.Look == null || !WardrobeTiles.IsVisible || _tab != EditorTab.Wardrobe)
+        if (_closed || session?.Look == null || !WardrobeTiles.IsVisible || _tab != EditorTab.Wardrobe)
             return;
         if (_iconsBusy)
         {
@@ -283,6 +286,7 @@ public partial class MainWindow
         if (missing.Count == 0)
             return;
         var cancel = _iconCancel = new CancellationTokenSource();
+        var cancelled = false;
         _iconsBusy = true;
         try
         {
@@ -291,15 +295,17 @@ public partial class MainWindow
         catch (Exception)
         {
             // Cancelled by a change of view, or offline: the tiles keep their frames and names.
+            cancelled = cancel.IsCancellationRequested;
         }
         finally
         {
             _iconsBusy = false;
+            cancelled |= cancel.IsCancellationRequested;
             if (_iconCancel == cancel)
                 _iconCancel = null;
             cancel.Dispose();
         }
-        if (session != _session)
+        if (_closed || cancelled || session != _session || !WardrobeTiles.IsVisible || _tab != EditorTab.Wardrobe)
             return;
         DrawWardrobePictures();
         if (_iconsAgain)
@@ -315,9 +321,8 @@ public partial class MainWindow
         foreach (var key in WardrobeTiles.RealizedKeys)
         {
             if (WardrobeTiles.TileFor(key) is Button { Content: StackPanel { Children: [Border box, ..] } } && _wardrobeTiles.TryGetValue(key, out var row)
-                && box.Child == null)
+                && box.Child == null && box.Tag == null)
             {
-                box.Tag = null;
                 ShowWardrobePicture(box, row);
             }
         }

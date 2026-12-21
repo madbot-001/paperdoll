@@ -5,8 +5,8 @@ namespace Paperdoll.Core.Locale;
 
 /// <summary>
 /// Message texts from the game's Fluent (<c>.ftl</c>) locale files, by message id. Only what
-/// Paperdoll needs: plain messages, including values continued on indented lines. Terms
-/// (<c>-name</c>), attributes (<c>.name</c>) and comments are skipped; placeables such as
+/// Paperdoll needs: plain messages and their attributes (<c>.name</c>), including values continued
+/// on indented lines. Terms (<c>-name</c>) and comments are skipped; placeables such as
 /// <c>{ $count }</c> are kept as written.
 /// </summary>
 public sealed partial class FluentStrings
@@ -47,15 +47,15 @@ public sealed partial class FluentStrings
                 var content = line.Trim();
                 if (content.StartsWith('.'))
                 {
-                    // An attribute: the message's own value, if any, has ended.
-                    Finish();
                     var start = AttributeStart().Match(content);
                     if (start.Success)
                     {
+                        // An attribute: the message's own value, if any, has ended.
+                        Finish();
                         attribute = start.Groups[1].Value;
                         value.Append(start.Groups[2].Value.Trim());
+                        continue;
                     }
-                    continue;
                 }
                 if (value.Length > 0)
                     value.Append('\n');

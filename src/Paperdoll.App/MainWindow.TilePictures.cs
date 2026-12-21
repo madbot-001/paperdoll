@@ -38,7 +38,11 @@ public partial class MainWindow
             var (box, draw, keep) = _pictureQueue.Dequeue();
             // A tile scrolled away or replaced meanwhile is drawn when it next shows.
             if (TopLevel.GetTopLevel(box) == null)
+            {
+                if (box.Tag as string == "queued")
+                    box.Tag = null;
                 continue;
+            }
             var picture = draw();
             keep(picture);
             if (picture != null)

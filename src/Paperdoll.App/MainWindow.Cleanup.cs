@@ -8,6 +8,7 @@ public partial class MainWindow
 {
     // The pictures on the inspector's page (marking pictures, hair), let go when the page is built again.
     private readonly List<Bitmap> _inspectorBitmaps = [];
+    private bool _closed;
 
     private void SetUpCleanup() => Closed += (_, _) => CleanUp();
 
@@ -39,6 +40,8 @@ public partial class MainWindow
 
     private void CleanUp()
     {
+        _closed = true;
+        _iconsAgain = false;
         _animation?.Stop();
         _settle.Stop();
         _autosave.Stop();
@@ -56,6 +59,7 @@ public partial class MainWindow
         _speciesPictures.Clear();
         _iconWait?.Cancel();
         _iconCancel?.Cancel();
+        _outfitCancel?.Cancel();
         DisposeAll(_wardrobePictures.Values);
         _wardrobePictures.Clear();
         DisposeAll(_inspectorBitmaps);

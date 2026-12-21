@@ -324,10 +324,13 @@ public partial class MainWindow
                     await _downloadPause(cancel.Token);
             }
             var result = await session.WearAsync(slot, row.Entity, round, cancel.Token);
-            ShowWardrobeNote(slot, null, round);
-            // Stopped by a fork load, update, removal or clean-up: not a failure.
-            if (result == Core.Editing.WearResult.Stopped && round == session.DressUpCleared)
-                SetStatus($"Stopped downloading the pictures of the {row.Name}.");
+            if (!_closed)
+            {
+                ShowWardrobeNote(slot, null, round);
+                // Stopped by a fork load, update, removal or clean-up: not a failure.
+                if (result == Core.Editing.WearResult.Stopped && round == session.DressUpCleared)
+                    SetStatus($"Stopped downloading the pictures of the {row.Name}.");
+            }
         }
         catch (OperationCanceledException) when (cancel.IsCancellationRequested)
         {
@@ -335,9 +338,12 @@ public partial class MainWindow
         }
         catch (Exception ex)
         {
-            ShowWardrobeNote(slot, $"The pictures of the {row.Name} could not be downloaded, so the slot is as it was. {ex.Message}", round);
-            if (round == session.DressUpCleared)
-                SetStatus($"Could not download the pictures of the {row.Name}: {ex.Message}");
+            if (!_closed && session == _session)
+            {
+                ShowWardrobeNote(slot, $"The pictures of the {row.Name} could not be downloaded, so the slot is as it was. {ex.Message}", round);
+                if (round == session.DressUpCleared)
+                    SetStatus($"Could not download the pictures of the {row.Name}: {ex.Message}");
+            }
         }
         finally
         {
@@ -345,7 +351,7 @@ public partial class MainWindow
                 _pending.Remove(slot);
             cancel.Dispose();
         }
-        if (session == _session)
+        if (!_closed && session == _session)
         {
             RefreshAll();
             ScheduleWardrobeIcons();

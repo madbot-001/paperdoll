@@ -48,4 +48,18 @@ public class FluentStringsTests
     {
         Assert.Equal("species-name-nobody", new FluentStrings().Get("species-name-nobody"));
     }
+
+    [Fact]
+    public void Keeps_dot_prefixed_continuation_lines_inside_an_attribute()
+    {
+        var strings = new FluentStrings();
+        strings.Add("""
+            ent-Cap = Cap
+                .desc = A cap
+                ...for your head.
+            """);
+
+        Assert.Equal("Cap", strings["ent-Cap"]);
+        Assert.Equal("A cap\n...for your head.", strings.Attribute("ent-Cap", "desc"));
+    }
 }

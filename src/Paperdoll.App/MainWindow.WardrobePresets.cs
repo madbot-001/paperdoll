@@ -64,10 +64,12 @@ public partial class MainWindow
     // The menu opens on its saved sets and the fork's outfits, with nothing being saved.
     private void ShowPresetsMenu()
     {
-        _presetsSearch.Text = "";
         ShowPresetSave();
         ShowSavedSets();
-        ShowPresetOutfits();
+        if (_presetsSearch.Text is { Length: > 0 })
+            _presetsSearch.Text = "";
+        else
+            ShowPresetOutfits();
     }
 
     // Save current outfit..., or the name asked for, or the question when the name is in use.
@@ -241,7 +243,7 @@ public partial class MainWindow
         try
         {
             var result = await wear(round, cancel.Token);
-            if (round == session.DressUpCleared && session == _session)
+            if (!_closed && round == session.DressUpCleared && session == _session)
             {
                 SetStatus(result.Result switch
                 {
@@ -257,7 +259,7 @@ public partial class MainWindow
         }
         catch (Exception ex)
         {
-            if (round == session.DressUpCleared)
+            if (!_closed && round == session.DressUpCleared && session == _session)
                 SetStatus($"Could not put on '{name}': {ex.Message}");
         }
         finally
@@ -266,7 +268,7 @@ public partial class MainWindow
                 _outfitCancel = null;
             cancel.Dispose();
         }
-        if (session == _session)
+        if (!_closed && session == _session)
         {
             RefreshAll();
             ScheduleWardrobeIcons();
