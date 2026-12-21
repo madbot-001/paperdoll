@@ -20,6 +20,7 @@
         <MenuItem Header="Character _Roster..." Click="OnRoster" />
         <MenuItem Name="AutosaveItem" Header="_Autosave" ToggleType="CheckBox" IsChecked="True" />
         <MenuItem Header="Files on this _computer..." Click="OnFiles" />
+        <MenuItem Header="Co_mpare..." Click="OnCompare" />
         <Separator />
         <MenuItem Header="E_xit" Click="OnExit" />
       </MenuItem>
@@ -35,6 +36,7 @@
         <MenuItem Header="_Forks..." Click="OnForks" />
         <MenuItem Header="_Update This Fork" Click="OnUpdateFork" />
         <MenuItem Header="_Match a Server..." Click="OnMatchServer" />
+        <MenuItem Header="_Preview on another fork..." Click="OnPreviewOnFork" />
       </MenuItem>
       <!-- One item per tab in the strip, filled in when the strip is built. -->
       <MenuItem Header="_View" Name="ViewMenu" />
