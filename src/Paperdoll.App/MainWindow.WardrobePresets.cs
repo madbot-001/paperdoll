@@ -270,7 +270,8 @@ public partial class MainWindow
         }
         if (!_closed && session == _session)
         {
-            RefreshAll();
+            // The user may be typing on another tab by now, whose page this does not change.
+            RefreshAll(keepInspector: _tab != EditorTab.Wardrobe);
             ScheduleWardrobeIcons();
         }
     }

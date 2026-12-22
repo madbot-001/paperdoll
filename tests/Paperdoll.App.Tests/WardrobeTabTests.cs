@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -649,6 +650,55 @@ public partial class WardrobeTabTests
         Assert.Equal("ClothingHeadPaper", editor.Outfit()!["head"]);
         Assert.Equal("ClothingNeckScarf", editor.Outfit()!["neck"]);
         Assert.False(NoteShown(window, "Downloading"));
+        return Task.CompletedTask;
+    });
+
+    // Types in the description while something the wardrobe is fetching is on its way.
+    private static void TypesThroughADownload(MainWindow window, Core.Editing.EditorSession editor, TaskCompletionSource hold)
+    {
+        window.ShowWardrobe(false);
+        window.ShowTab(Description);
+        Dispatcher.UIThread.RunJobs();
+        var box = InPage<TextBox>(window).Single(t => t.AcceptsReturn);
+        box.Focus();
+        window.KeyTextInput("Half a ");
+        Dispatcher.UIThread.RunJobs();
+
+        hold.SetResult();
+        Settle();
+        window.KeyTextInput("sentence");
+        window.ShowTab(Appearance);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal("Half a sentence", editor.File!.FlavorText);
+    }
+
+    [Fact]
+    public Task A_finished_download_keeps_what_is_being_typed_on_another_tab() => OnWindow(TestForks.W, (window, editor) =>
+    {
+        var hold = ((MemoryForkStore)editor.Store).FetchHold = new TaskCompletionSource();
+        OpenSlot(window, "Head");
+        Pick(window, "paper hat");
+        Assert.True(NoteShown(window, "Downloading the pictures of the paper hat"));
+
+        TypesThroughADownload(window, editor, hold);
+
+        Assert.Equal("ClothingHeadPaper", editor.Outfit()!["head"]);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task A_finished_outfit_keeps_what_is_being_typed_on_another_tab() => OnWindow(TestForks.W, (window, editor) =>
+    {
+        var hold = ((MemoryForkStore)editor.Store).FetchHold = new TaskCompletionSource();
+        var set = new Core.Outfits.SavedWardrobeSet("Papers", null, new Dictionary<string, string?> { ["head"] = "ClothingHeadPaper" });
+        typeof(MainWindow).GetMethod("ApplyOutfit", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+            .Invoke(window, [set.Name, (Func<int, CancellationToken, Task<Core.Editing.OutfitResult>>)((round, ct) => editor.WearSavedSetAsync(set, round, ct))]);
+        Dispatcher.UIThread.RunJobs();
+
+        TypesThroughADownload(window, editor, hold);
+
+        Assert.Equal("ClothingHeadPaper", editor.Outfit()!["head"]);
         return Task.CompletedTask;
     });
 
