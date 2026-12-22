@@ -181,8 +181,7 @@ public partial class MainWindow : Window
         try
         {
             var source = session.CharacterSource();
-            var progress = new Progress<string>(SetStatus);
-            var load = await Task.Run(() => prepare(session, source, progress, cancel.Token));
+            var load = await WorkProgress.Run(SetStatus, progress => Task.Run(() => prepare(session, source, progress, cancel.Token)));
             session.Use(load);
             loaded = true;
             // The working copy is reopened even if showing the fork went wrong, so a later load
@@ -387,9 +386,8 @@ public partial class MainWindow : Window
             SetBusy(true, cancel);
             try
             {
-                var progress = new Progress<string>(SetStatus);
                 var session = _session;
-                (fork, commit, previous) = await Task.Run(() => session.SyncToServerAsync(choice.Address, progress, cancel.Token));
+                (fork, commit, previous) = await WorkProgress.Run(SetStatus, progress => Task.Run(() => session.SyncToServerAsync(choice.Address, progress, cancel.Token)));
             }
             catch (OperationCanceledException) when (cancel.IsCancellationRequested)
             {

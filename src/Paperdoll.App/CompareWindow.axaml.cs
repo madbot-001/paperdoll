@@ -270,13 +270,12 @@ public partial class CompareWindow : Window
         var session = _session!;
         // What switching would fit: the character from before any earlier switch changed it.
         var source = session.CharacterSource() ?? session.File!.ToYaml();
-        var progress = new Progress<string>(text =>
+        StatusText.Text = $"Reading {fork.Name}";
+        var preview = await WorkProgress.Run(text =>
         {
             if (!_closed && !token.IsCancellationRequested)
                 StatusText.Text = text;
-        });
-        StatusText.Text = $"Reading {fork.Name}";
-        var preview = await Task.Run(() => session.PreviewOnForkAsync(fork, source, progress, token), token);
+        }, progress => Task.Run(() => session.PreviewOnForkAsync(fork, source, progress, token), token));
         token.ThrowIfCancellationRequested();
         if (_closed)
             return;
