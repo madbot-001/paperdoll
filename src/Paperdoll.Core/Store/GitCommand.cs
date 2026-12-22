@@ -15,8 +15,11 @@ internal sealed partial class GitCommand(string gitPath, string repository)
     public ProcessStartInfo StartInfo(IEnumerable<string> args)
     {
         var info = NewStartInfo(GitPath);
-        info.ArgumentList.Add("-C");
-        info.ArgumentList.Add(Repository);
+        // Named outright, so git neither looks further up for a repository when this one is damaged
+        // nor follows a GIT_DIR Paperdoll was started with: a clean-up there would destroy work.
+        info.ArgumentList.Add("--git-dir=" + Repository);
+        foreach (var name in (string[])["GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR", "GIT_NAMESPACE", "GIT_SHALLOW_FILE", "GIT_WORK_TREE"])
+            info.Environment.Remove(name);
         // Forks are public: nothing needs a password, and a repository that is gone or private
         // must fail at once rather than wait on a sign-in window nobody sees. So no credential
         // helper and no password programs; a transfer that stalls (under 1 KB/s for a minute)

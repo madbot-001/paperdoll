@@ -321,12 +321,13 @@ public sealed class GitForkStoreTests : IDisposable
     }
 
     /// <summary>A local git repository that serves partial fetches like GitHub does.</summary>
-    private sealed class SourceRepo
+    internal sealed class SourceRepo
     {
         private readonly string _dir;
 
         private SourceRepo(string dir) => _dir = dir;
 
+        public string Folder => _dir;
         public string Url => new Uri(_dir).AbsoluteUri;
         public string Head => Git("rev-parse", "HEAD").Trim();
 
@@ -353,10 +354,18 @@ public sealed class GitForkStoreTests : IDisposable
             Git("-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit", "--quiet", "-m", "files");
         }
 
+        /// <summary>Drops the last commit, which only the reflog then leads to, and returns its id.</summary>
+        public string DropLastCommit()
+        {
+            var dropped = Head;
+            Git("reset", "--quiet", "--hard", "HEAD~1");
+            return dropped;
+        }
+
         private string Git(params string[] args) => GitIn(_dir, args);
     }
 
-    private static string GitIn(string dir, params string[] args)
+    internal static string GitIn(string dir, params string[] args)
     {
         var info = new ProcessStartInfo("git") { RedirectStandardOutput = true, RedirectStandardError = true };
         info.ArgumentList.Add("-C");
@@ -370,6 +379,25 @@ public sealed class GitForkStoreTests : IDisposable
         if (process.ExitCode != 0)
             throw new InvalidOperationException($"git {string.Join(' ', args)}: {error}");
         return output;
+    }
+
+    // git looks for a repository further up when the one it is given is broken, and a home folder
+    // can be a repository of its own.
+    [Fact]
+    public async Task Cleaning_up_a_damaged_store_leaves_a_repository_around_it_alone()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var home = SourceRepo.Create(_root, "home", new() { ["f"] = "1" });
+        home.Commit(new() { ["f"] = "2" });
+        var dropped = home.DropLastCommit();
+        var store = new GitForkStore(Path.Combine(home.Folder, "store.git"));
+        await store.InitializeAsync(ct);
+        Directory.Delete(Path.Combine(store.Directory, "refs"), recursive: true);
+
+        await Assert.ThrowsAsync<GitException>(() => store.CleanUpAsync(ct: ct));
+
+        Assert.Equal("commit", GitIn(home.Folder, "cat-file", "-t", dropped).Trim());
+        Assert.NotEmpty(GitIn(home.Folder, "reflog"));
     }
 
     [Fact]
