@@ -96,7 +96,7 @@ public partial class MainWindow
 
     private void OnGearDoubleTapped(object? sender, TappedEventArgs e)
     {
-        if (GearGrid.SelectedItem is GearRow { Group: { } group })
+        if (TableRows.Tapped(e) is GearRow { Group: { } group })
             Select(new Node(NodeKind.LoadoutGroup, Group: group));
     }
 

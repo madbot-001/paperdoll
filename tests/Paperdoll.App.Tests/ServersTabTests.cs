@@ -78,11 +78,15 @@ public sealed class ServersTabTests : IDisposable
     private static void Click(ForksWindow window, string button) =>
         Find<Button>(window, button).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
-    private static void DoubleTap(Control grid, Window window)
+    // On the chosen row, where a double-click that chose it lands.
+    private static void DoubleTap(DataGrid grid, Window window)
     {
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        var row = grid.GetVisualDescendants().OfType<DataGridRow>().Single(r => r.IsVisible && r.DataContext == grid.SelectedItem);
         var pointer = new Pointer(0, PointerType.Mouse, true);
         var release = new PointerReleasedEventArgs(grid, pointer, window, default, 0, new PointerPointProperties(), KeyModifiers.None, MouseButton.Left);
-        grid.RaiseEvent(new TappedEventArgs(InputElement.DoubleTappedEvent, release));
+        row.RaiseEvent(new TappedEventArgs(InputElement.DoubleTappedEvent, release));
     }
 
     [Fact]

@@ -1,5 +1,6 @@
 using System.Globalization;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Paperdoll.Core.Editing;
 using Paperdoll.Core.Forks;
@@ -48,6 +49,12 @@ public partial class LauncherBuildsWindow : Window
     {
         if (BuildGrid.SelectedItem is LauncherRow row)
             Close(row.Build);
+    }
+
+    private void OnBuildDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        if (TableRows.Tapped(e) is LauncherRow)
+            OnCopy(sender, e);
     }
 
     private void OnCancel(object? sender, RoutedEventArgs e) => Close(null);

@@ -9,7 +9,6 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
-using Avalonia.VisualTree;
 using Paperdoll.App.Preview;
 using Paperdoll.Core.Editing;
 
@@ -414,7 +413,7 @@ public partial class RosterWindow : Window
     private void OnRowDoubleTapped(object? sender, Avalonia.Input.TappedEventArgs e)
     {
         // Only a row opens: not the header, nor the bar beside it.
-        if ((e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<DataGridRow>().FirstOrDefault()?.DataContext is RosterRow row)
+        if (TableRows.Tapped(e) is RosterRow row)
             OpenPath(row.Entry.Path);
     }
 

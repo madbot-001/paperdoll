@@ -290,10 +290,13 @@ public class KeyboardAndContrastTests
             var grid = window.FindControl<DataGrid>("ForkGrid")!;
             DemoRoomTests.WaitFor(() => grid.ItemsSource != null);
             grid.SelectedItem = grid.ItemsSource!.Cast<ForkRow>().First(r => r.Fork.Id == "upstream");
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            var row = grid.GetVisualDescendants().OfType<DataGridRow>().Single(r => r.IsVisible && r.DataContext == grid.SelectedItem);
 
             var pointer = new Avalonia.Input.Pointer(0, PointerType.Mouse, true);
             var release = new PointerReleasedEventArgs(grid, pointer, window, default, 0, new PointerPointProperties(), KeyModifiers.None, MouseButton.Left);
-            grid.RaiseEvent(new TappedEventArgs(InputElement.DoubleTappedEvent, release));
+            row.RaiseEvent(new TappedEventArgs(InputElement.DoubleTappedEvent, release));
             DemoRoomTests.WaitFor(() => shown.IsCompleted);
             owner.Close();
             return await shown;

@@ -139,7 +139,11 @@ public partial class MainWindow
 
     private void OnToggleTrait(object? sender, RoutedEventArgs e) => ToggleSelectedTrait();
 
-    private void OnTraitDoubleTapped(object? sender, TappedEventArgs e) => ToggleSelectedTrait();
+    private void OnTraitDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        if (TableRows.Tapped(e) is TraitRow)
+            ToggleSelectedTrait();
+    }
 
     private void ToggleSelectedTrait()
     {
@@ -188,7 +192,11 @@ public partial class MainWindow
 
     private void OnPreviewJob(object? sender, RoutedEventArgs e) => PreviewSelectedJob();
 
-    private void OnJobDoubleTapped(object? sender, TappedEventArgs e) => PreviewSelectedJob();
+    private void OnJobDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        if (TableRows.Tapped(e) is JobRow)
+            PreviewSelectedJob();
+    }
 
     private void PreviewSelectedJob()
     {
@@ -350,7 +358,11 @@ public partial class MainWindow
 
     private void OnSpeciesBack(object? sender, RoutedEventArgs e) => EndSpeciesPicker();
 
-    private void OnSpeciesDoubleTapped(object? sender, TappedEventArgs e) => UseSelectedSpecies();
+    private void OnSpeciesDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        if (TableRows.Tapped(e) is SpeciesRow)
+            UseSelectedSpecies();
+    }
 
     private void UseSelectedSpecies()
     {
@@ -427,7 +439,11 @@ public partial class MainWindow
 
     private void OnAddMarking(object? sender, RoutedEventArgs e) => AddSelectedMarking();
 
-    private void OnMarkingDoubleTapped(object? sender, TappedEventArgs e) => AddSelectedMarking();
+    private void OnMarkingDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        if (TableRows.Tapped(e) is MarkingRow)
+            AddSelectedMarking();
+    }
 
     private void AddSelectedMarking()
     {

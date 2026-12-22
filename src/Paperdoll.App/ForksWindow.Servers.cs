@@ -371,7 +371,7 @@ public partial class ForksWindow
     // As the Match button, once the server has been looked at: a double-click lands before the answer does.
     private void OnServerDoubleTapped(object? sender, TappedEventArgs e)
     {
-        if (ServerGrid.SelectedItem is not ServerRow row)
+        if (TableRows.Tapped(e) is not ServerRow row)
             return;
         if (MatchButton.IsEnabled)
             OnMatch(sender, e);

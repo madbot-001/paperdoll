@@ -13,7 +13,7 @@
     </StackPanel>
     <TextBlock DockPanel.Dock="Bottom" Name="NoteText" Classes="hint" TextWrapping="Wrap" Margin="0,6,0,0" IsVisible="False" />
     <Border Classes="pane">
-      <DataGrid Name="BuildGrid" IsReadOnly="True" SelectionMode="Single" SelectionChanged="OnSelection" DoubleTapped="OnCopy" x:DataType="app:LauncherRow">
+      <DataGrid Name="BuildGrid" IsReadOnly="True" SelectionMode="Single" SelectionChanged="OnSelection" DoubleTapped="OnBuildDoubleTapped" x:DataType="app:LauncherRow">
         <DataGrid.Columns>
           <DataGridTextColumn Header="Fork" Binding="{Binding Name}" Width="*" />
           <DataGridTextColumn Header="Version" Binding="{Binding Version}" Width="130" />

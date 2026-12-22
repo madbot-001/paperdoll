@@ -310,7 +310,7 @@ public partial class ForksWindow : Window
     // As the Open button, for a fork that can be opened.
     private void OnForkDoubleTapped(object? sender, TappedEventArgs e)
     {
-        if (OpenButton.IsEnabled)
+        if (TableRows.Tapped(e) is ForkRow && OpenButton.IsEnabled)
             OnOpenFork(sender, e);
     }
 
