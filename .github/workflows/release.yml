@@ -1,6 +1,6 @@
 name: Release
 
-# Pushing a version tag (v0.3.0, the same as <Version> in Directory.Build.props) tests Paperdoll,
+# Pushing a version tag (v0.3.1, the same as <Version> in Directory.Build.props) tests Paperdoll,
 # builds it for each system and makes a draft release holding the builds and their checksums.
 # Nothing is published until the draft is published by hand on the Releases page. It can also be
 # run by hand from the Actions tab, which builds without making a release.
