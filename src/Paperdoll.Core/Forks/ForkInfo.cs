@@ -65,7 +65,7 @@ public sealed record ForkInfo(
 
     /// <summary>
     /// The longest description the game keeps (<c>ic.flavor_text_length</c>, or older forks'
-    /// <c>MaxDescLength</c>): 512 upstream, 1024 in Euphoria, 2048 in Triad.
+    /// <c>MaxDescLength</c>): 512 upstream, 1024 in Euphoria, 2048 in Monolith and Triad.
     /// </summary>
     public int MaxFlavorTextLength { get; init; } = 512;
 
