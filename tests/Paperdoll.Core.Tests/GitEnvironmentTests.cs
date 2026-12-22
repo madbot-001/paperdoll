@@ -3,11 +3,8 @@ using Paperdoll.Core.Store;
 
 namespace Paperdoll.Core.Tests;
 
-[CollectionDefinition(nameof(GitEnvironment), DisableParallelization = true)]
-public sealed class GitEnvironment;
-
 /// <summary>The store when Paperdoll was started with git's own variables set. They are the whole process's, so nothing runs beside these.</summary>
-[Collection(nameof(GitEnvironment))]
+[Collection(nameof(RunsAlone))]
 public sealed class GitEnvironmentTests : IDisposable
 {
     private readonly string _root = Directory.CreateTempSubdirectory("paperdoll-test-").FullName;
