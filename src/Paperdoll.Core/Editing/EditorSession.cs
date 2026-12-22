@@ -270,7 +270,7 @@ public sealed partial class EditorSession : IAsyncDisposable
         }
     }
 
-    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(15) };
+    private static readonly HttpClient Http = Servers.GameServers.NewClient();
 
     /// <summary>What reaches the server hub, a server's info page and GitHub; replaced in tests so none is needed.</summary>
     public HttpClient ServerHttp { get; init; } = Http;

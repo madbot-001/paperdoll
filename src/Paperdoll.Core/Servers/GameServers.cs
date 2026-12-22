@@ -27,6 +27,48 @@ public sealed partial class GameServers(HttpClient http)
 {
     public static readonly Uri Hub = new("https://hub.spacestation14.com/api/servers");
 
+    /// <summary>The largest answer read; the hub's whole list is well under it.</summary>
+    public const int MaxReplyBytes = 16 * 1024 * 1024;
+
+    /// <summary>
+    /// A client for asking the hub and game servers, which anyone can run: an answer that sends it to
+    /// another address is not followed, and one without end is not read.
+    /// </summary>
+    public static HttpClient NewClient(HttpMessageHandler? handler = null) =>
+        new(new SameHostRedirects { InnerHandler = handler ?? new SocketsHttpHandler { AllowAutoRedirect = false } })
+        {
+            Timeout = TimeSpan.FromSeconds(15),
+            MaxResponseContentBufferSize = MaxReplyBytes,
+        };
+
+    // Follows a redirect only to the host that was asked, and never from HTTPS to HTTP.
+    private sealed class SameHostRedirects : DelegatingHandler
+    {
+        private const int Most = 5;
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var response = await base.SendAsync(request, cancellationToken);
+            for (var followed = 0; followed < Most; followed++)
+            {
+                var from = request.RequestUri!;
+                if (request.Method != HttpMethod.Get || (int)response.StatusCode is not (301 or 302 or 303 or 307 or 308) || response.Headers.Location is not { } location)
+                    break;
+                var to = new Uri(from, location);
+                if (!string.Equals(to.IdnHost, from.IdnHost, StringComparison.OrdinalIgnoreCase)
+                    || to.Scheme != Uri.UriSchemeHttps && (to.Scheme != Uri.UriSchemeHttp || from.Scheme == Uri.UriSchemeHttps))
+                    break;
+                response.Dispose();
+                var next = new HttpRequestMessage(HttpMethod.Get, to);
+                foreach (var (name, values) in request.Headers)
+                    next.Headers.TryAddWithoutValidation(name, values);
+                request = next;
+                response = await base.SendAsync(request, cancellationToken);
+            }
+            return response;
+        }
+    }
+
     /// <summary>Every server the hub lists, busiest first.</summary>
     public async Task<IReadOnlyList<ServerListing>> ListAsync(CancellationToken ct = default)
     {

@@ -14,7 +14,7 @@ public sealed record ServerRow(string Name, string Address, bool Adult = false);
 /// <summary>The Match a server tab: the hub's list, what the picked server runs, and how that compares with the copy held.</summary>
 public partial class ForksWindow
 {
-    private static readonly HttpClient FallbackHttp = new() { Timeout = TimeSpan.FromSeconds(15) };
+    private static readonly HttpClient FallbackHttp = GameServers.NewClient();
 
     // Stops the hub request and every check when the window closes.
     private readonly CancellationTokenSource _close = new();
