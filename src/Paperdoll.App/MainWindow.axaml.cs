@@ -522,21 +522,9 @@ public partial class MainWindow : Window
                 return false;
             }
         }));
-        // With the launcher there, whether it holds a build to edit, which makes it the quickest way in.
-        var launcherReady = hasLauncher && await Task.Run(() =>
-        {
-            try
-            {
-                return LauncherCache.Scan(launcherFolders).Builds.Any(b => new ForkStatus(b.Fork, null).Editable);
-            }
-            catch (Exception)
-            {
-                return false;
-            }
-        });
         while (true)
         {
-            var choice = await new SourceWindow(hasLauncher ? null : "No SS14 launcher was found on this computer.", launcherReady).ShowDialog<SourceChoice?>(this);
+            var choice = await new SourceWindow(hasLauncher ? null : "No SS14 launcher was found on this computer.", launcherReady: hasLauncher).ShowDialog<SourceChoice?>(this);
             if (choice == SourceChoice.Server)
             {
                 if (!await ShowForksAsync(ForksTab.Servers))

@@ -330,13 +330,13 @@ public class EditorWorkflowTests
     }
 
     [Fact]
-    public async Task A_launcher_with_builds_to_edit_is_recommended_in_one_line()
+    public async Task A_launcher_that_was_found_is_recommended_in_one_line()
     {
         var answer = await Ask(null, true, ask =>
         {
             var line = ask.FindControl<TextBlock>("LauncherReady")!;
             Assert.True(line.IsVisible);
-            Assert.Equal("Recommended: found your SS14 launcher, ready now with no download.", line.Text);
+            Assert.Equal("Recommended: found your SS14 launcher. A fork it already holds needs no download.", line.Text);
             ask.FindControl<RadioButton>("LauncherChoice")!.IsChecked = true;
         });
 

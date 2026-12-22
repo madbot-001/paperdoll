@@ -24,7 +24,7 @@
       <TextBlock Name="LauncherHint" Classes="hint" TextWrapping="Wrap" Margin="26,0,0,0"
                  Text="A fork the SS14 launcher on this computer has already downloaded. Nothing is downloaded; its files are copied into Paperdoll's folder, and the launcher is never changed." />
       <TextBlock Name="LauncherReady" FontWeight="SemiBold" TextWrapping="Wrap" Margin="26,2,0,0" IsVisible="False"
-                 Text="Recommended: found your SS14 launcher, ready now with no download." />
+                 Text="Recommended: found your SS14 launcher. A fork it already holds needs no download." />
     </StackPanel>
   </DockPanel>
 </Window>

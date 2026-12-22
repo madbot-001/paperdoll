@@ -20,7 +20,7 @@ public partial class SourceWindow : Window
     public SourceWindow() => InitializeComponent();
 
     /// <param name="noLauncher">Why the SS14 launcher cannot be chosen, or null when it can.</param>
-    /// <param name="launcherReady">Whether the launcher holds a build that can be edited, which is then recommended.</param>
+    /// <param name="launcherReady">Whether the launcher was found, which is then recommended; what it holds is not looked at yet.</param>
     public SourceWindow(string? noLauncher, bool launcherReady = false) : this()
     {
         LauncherChoice.IsEnabled = noLauncher == null;

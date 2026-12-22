@@ -462,6 +462,28 @@ public class SplashTests
         });
     }
 
+    // SECURITY.md promises that at first start the launcher's file is only looked for, never opened.
+    [Fact]
+    public async Task The_first_question_recommends_the_launcher_without_reading_its_file()
+    {
+        var folder = Path.Combine(TestData.Directory, "launcher-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        // Anything that read it would find it is no database, and could not recommend it.
+        File.WriteAllText(Path.Combine(folder, Core.Forks.LauncherForks.ContentDb), "not a database");
+        await using var editor = new EditorSession(new SourcedForkStore(new MemoryForkStore()));
+        await OnStart(() => Task.FromResult(editor), async (window, _) =>
+        {
+            window.LauncherFolders = [folder];
+            DemoRoomTests.WaitFor(() => window.OwnedWindows.OfType<SourceWindow>().Any());
+            var ask = window.OwnedWindows.OfType<SourceWindow>().Single();
+
+            Assert.True(Find<TextBlock>(ask, "LauncherReady").IsVisible);
+            Assert.True(Find<RadioButton>(ask, "LauncherChoice").IsChecked);
+            ask.Close();
+            await window.Startup;
+        });
+    }
+
     [Fact]
     public async Task A_launcher_with_no_build_Paperdoll_can_edit_says_so_and_cancelling_asks_again()
     {
