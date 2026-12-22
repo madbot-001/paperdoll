@@ -31,6 +31,26 @@ public class RoomFileTests
         - { id: Plain, pos: "0,0" }
         """;
 
+    // Reading a tree takes a call per level, and running out of stack closes the program.
+    [Fact]
+    public void A_room_nested_too_deep_is_refused_before_it_is_read()
+    {
+        var text = "id: deep\nlegend: " + new string('[', 200) + new string(']', 200) + "\n";
+
+        Assert.Null(Room.TryParse(text, out var problem));
+        Assert.Contains("levels deep", problem);
+    }
+
+    // Aliases used as keys can take hours to read.
+    [Fact]
+    public void A_room_using_aliases_is_refused()
+    {
+        var text = Good + "\nshared: &a [ x ]\nagain: *a\n";
+
+        Assert.Null(Room.TryParse(text, out var problem));
+        Assert.Contains("aliases", problem);
+    }
+
     [Fact]
     public void A_room_file_is_read_with_its_rows_from_north_to_south()
     {

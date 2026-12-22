@@ -89,6 +89,8 @@ public sealed class Room
 
     private static Room Parse(string text)
     {
+        if (YamlLimits.Problem(text) is { } problem)
+            throw new FormatException(problem);
         var yaml = new YamlStream();
         yaml.Load(new StringReader(text));
         if (yaml.Documents.Count != 1 || yaml.Documents[0].RootNode is not YamlMappingNode root)

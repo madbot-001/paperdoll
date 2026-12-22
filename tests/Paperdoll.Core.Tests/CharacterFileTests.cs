@@ -164,6 +164,23 @@ public class CharacterFileTests
         Assert.Contains("'#5B3A1EFF'", again.ToYaml());
     }
 
+    [Theory]
+    [InlineData("\t\"Stay back,\" she says.")]
+    [InlineData("\t- not a list")]
+    [InlineData("\t{ braces }")]
+    [InlineData("\t! shouted")]
+    [InlineData("\tplain")]
+    [InlineData("ends in a tab\t")]
+    [InlineData("two lines\n\tthe second indented\n")]
+    [InlineData("a bell \a and a null \0")]
+    public void Text_with_tabs_and_control_characters_opens_again_as_written(string text)
+    {
+        var file = CharacterFile.CreateNew("deltav");
+        file.FlavorText = text;
+
+        Assert.Equal(text, CharacterFile.Parse(file.ToYaml()).FlavorText);
+    }
+
     [Fact]
     public void A_file_using_aliases_is_refused_at_once()
     {

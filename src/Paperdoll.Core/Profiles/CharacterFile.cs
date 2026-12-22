@@ -21,7 +21,6 @@ public sealed class CharacterFile
     private CharacterFile(YamlMappingNode root) => _root = root;
 
     // Character files nest about eight levels deep; far deeper ones are made to crash readers.
-    private const int MaxDepth = 64;
 
     /// <summary>
     /// The most characters a file may hold. Exports are a few kilobytes; one far larger is not a
@@ -64,7 +63,8 @@ public sealed class CharacterFile
         var yaml = new YamlStream();
         try
         {
-            CheckDepth(text);
+            if (YamlLimits.Problem(text) is { } problem)
+                throw new FormatException($"Not a character export: {problem}");
             yaml.Load(new StringReader(text));
         }
         catch (YamlDotNet.Core.YamlException e)
@@ -124,29 +124,6 @@ public sealed class CharacterFile
         YamlMappingNode mapping => mapping.Children.Any(p => HasSurrogate(p.Key) || HasSurrogate(p.Value)),
         _ => false,
     };
-
-    // Reading a YAML tree goes one call deeper per level, and running out of stack cannot be
-    // caught, so a file nested thousands deep would close Paperdoll; aliases used as keys can make
-    // it take hours. Its events are looked through first, which takes no stack.
-    private static void CheckDepth(string text)
-    {
-        var parser = new YamlDotNet.Core.Parser(new StringReader(text));
-        var depth = 0;
-        while (parser.MoveNext())
-        {
-            switch (parser.Current)
-            {
-                case YamlDotNet.Core.Events.MappingStart or YamlDotNet.Core.Events.SequenceStart when ++depth > MaxDepth:
-                    throw new FormatException($"Not a character export: it nests more than {MaxDepth} levels deep.");
-                case YamlDotNet.Core.Events.MappingEnd or YamlDotNet.Core.Events.SequenceEnd:
-                    depth--;
-                    break;
-                // Exports never use them, and a few used as keys can make reading take hours.
-                case YamlDotNet.Core.Events.AnchorAlias:
-                    throw new FormatException("Not a character export: it uses YAML aliases, which exports never do.");
-            }
-        }
-    }
 
     /// <summary>A new, empty version 2 file, its keys in the order the game writes them.</summary>
     public static CharacterFile CreateNew(string forkId) =>
@@ -747,12 +724,15 @@ public sealed class CharacterFile
     /// <summary>
     /// Text as the game writes it (<c>ValueDataNode</c>): quoted when blank or when it reads as
     /// null ("null", "NULL", " Null "), which the game would otherwise take for no value at all.
+    /// Text with a tab or another control character is quoted too: written plain, a tab at either
+    /// end is lost, and one before a quote or a dash makes a file nothing can open.
     /// Halves of broken character pairs are dropped, as nothing can write them.
     /// </summary>
     internal static YamlScalarNode Text(string value)
     {
         value = WithoutLoneSurrogates(value);
         return string.IsNullOrWhiteSpace(value) || string.Equals(value.Trim(), "null", StringComparison.OrdinalIgnoreCase)
+            || value.Any(c => char.IsControl(c) && c is not ('\r' or '\n'))
             ? new YamlScalarNode(value) { Style = YamlDotNet.Core.ScalarStyle.DoubleQuoted }
             : new YamlScalarNode(value);
     }
