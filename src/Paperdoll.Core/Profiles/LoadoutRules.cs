@@ -117,6 +117,10 @@ internal static class LoadoutRules
         foreach (var (key, value) in selected.Children.ToList())
         {
             var groupId = ((YamlScalarNode)key).Value!;
+            // What the fork's patches add to a role or a group is not known, so what was saved there stays; the game checks it.
+            var patched = groupIds.Contains(groupId) ? outfits.IsPatched("loadoutGroup", groupId) : outfits.IsPatched("roleLoadout", roleId);
+            if (patched && !added.Contains(groupId))
+                continue;
             if (!groupIds.Contains(groupId) || !outfits.Groups.TryGetValue(groupId, out var group))
             {
                 // A role may list a group the game cannot use (Euphoria's Mime lists an abstract
@@ -144,7 +148,7 @@ internal static class LoadoutRules
                 var id = CharacterFile.Scalar(kept[i], "prototype");
                 var reason = id == null || !outfits.Loadouts.TryGetValue(id, out var loadout) ? $"{id ?? "an entry"} is not a loadout here"
                     : !group.Loadouts.Contains(id) ? $"{id} is not in {groupId}"
-                    : outfits.Check(loadout, species) == LoadoutCheck.WrongSpecies ? $"{id} is not for {species}"
+                    : outfits.Check(loadout, species) == LoadoutCheck.WrongSpecies && !outfits.IsPatched("loadout", id) ? $"{id} is not for {species}"
                     : null;
                 if (reason != null)
                 {
@@ -153,8 +157,8 @@ internal static class LoadoutRules
                 }
             }
 
-            // Too few: fill from the top of the list, skipping ones that need playtime.
-            foreach (var id in group.Loadouts)
+            // Too few: fill from the fallbacks, then the top of the list, skipping ones that need playtime.
+            foreach (var id in group.Fallbacks.Concat(group.Own))
             {
                 if (kept.Count >= group.MinLimit)
                     break;

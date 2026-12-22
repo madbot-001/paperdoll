@@ -718,4 +718,140 @@ public class LoadoutRulesTests
         Profiles.CharacterRules.EnsureValid(upstream, Catalog, Fork, outfits: Outfits);
         Assert.Contains("role: JobJanitor", upstream.ToYaml(), StringComparison.Ordinal);
     }
+
+    // Frontier's pilots: a group that also takes another group's loadouts, and what it falls back to.
+    private const string FrontierYaml = """
+        - type: job
+          id: Pilot
+        - type: roleLoadout
+          id: JobPilot
+          groups: [ PilotHead, PilotShoes, PilotNeck ]
+        - type: loadoutGroup
+          id: PilotHead
+          minLimit: 0
+          loadouts: [ PilotHat ]
+          subgroups: [ ContractorHead, Missing ]
+        - type: loadoutGroup
+          id: ContractorHead
+          loadouts: [ BlackBand, PilotHat ]
+        - type: loadoutGroup
+          id: PilotShoes
+          loadouts: [ FineBoots, PlainBoots ]
+          fallbacks: [ PlainBoots ]
+        - type: loadoutGroup
+          id: PilotNeck
+          minLimit: 0
+          maxLimit: 2
+          loadouts: [ Scarf ]
+          fallbacks: [ Badge, Scarf, Cloak ]
+        - type: loadout
+          id: PilotHat
+        - type: loadout
+          id: BlackBand
+        - type: loadout
+          id: FineBoots
+        - type: loadout
+          id: PlainBoots
+        - type: loadout
+          id: Scarf
+        - type: loadout
+          id: Badge
+        - type: loadout
+          id: Cloak
+        """;
+
+    private static readonly OutfitCatalog Frontier = OutfitCatalog.Build(PrototypeIndex.Load([new PrototypeSource("f.yml", Encoding.UTF8.GetBytes(FrontierYaml))]));
+
+    [Fact]
+    public void A_group_takes_the_loadouts_of_its_subgroups()
+    {
+        Assert.Equal(["PilotHat", "BlackBand"], Frontier.Groups["PilotHead"].Loadouts);
+        var file = File("""
+              _loadouts:
+                JobPilot:
+                  selectedLoadouts:
+                    PilotHead:
+                    - prototype: BlackBand
+
+            """);
+
+        Profiles.CharacterRules.EnsureValid(file, Catalog, Fork, outfits: Frontier);
+
+        Assert.Equal(["BlackBand"], file.Loadouts["JobPilot"]["PilotHead"]);
+    }
+
+    [Fact]
+    public void A_group_short_of_loadouts_is_filled_from_its_fallbacks_first()
+    {
+        var file = File("""
+              _loadouts:
+                JobPilot:
+                  selectedLoadouts:
+                    PilotShoes: []
+
+            """);
+
+        Profiles.CharacterRules.EnsureValid(file, Catalog, Fork, outfits: Frontier);
+
+        Assert.Equal(["PlainBoots"], file.Loadouts["JobPilot"]["PilotShoes"]);
+    }
+
+    // RoleLoadout.SetDefault takes fallbacks up to the most the group holds, not the least it needs.
+    [Fact]
+    public void A_job_with_nothing_saved_starts_with_its_groups_fallbacks()
+    {
+        var groups = Frontier.LoadoutFor("Pilot", "Human", null).Groups.ToDictionary(g => g.Group, g => g.Loadouts);
+
+        Assert.Empty(groups["PilotHead"]);
+        Assert.Equal(["PlainBoots"], groups["PilotShoes"]);
+        Assert.Equal(["Badge", "Scarf"], groups["PilotNeck"]);
+    }
+
+    // Starlight and a few others patch a prototype with a second one of the same id, which Paperdoll
+    // cannot read yet: what such a role, group or loadout takes is not known, so nothing goes.
+    [Fact]
+    public void Loadouts_of_patched_prototypes_are_kept_as_saved()
+    {
+        const string patches = """
+            - type: roleLoadout
+              id: JobJanitor
+              groups: !Append [ Ties ]
+            - type: loadoutGroup
+              id: Trinkets
+              maxLimit: 9
+              loadouts: !Append [ Cap ]
+            - type: loadoutGroup
+              id: Ties
+              loadouts: [ Ring ]
+            """;
+        var outfits = OutfitCatalog.Build(PrototypeIndex.Load(
+            [new PrototypeSource("l.yml", Encoding.UTF8.GetBytes(Yaml)), new PrototypeSource("partial.yml", Encoding.UTF8.GetBytes(patches))]));
+        const string loadouts = """
+              _loadouts:
+                JobJanitor:
+                  role: JobJanitor
+                  entityName: null
+                  selectedLoadouts:
+                    Ties:
+                    - prototype: Ring
+                    Trinkets:
+                    - prototype: Lighter
+                    - prototype: Coin
+                    - prototype: Cap
+                    JanitorSuit:
+                    - prototype: JanitorSuit
+                    JanitorHat: []
+
+            """;
+        var file = File(loadouts);
+
+        var fixes = Profiles.CharacterRules.EnsureValid(file, Catalog, Fork, outfits: outfits);
+
+        Assert.DoesNotContain(fixes, f => f.Field == "loadouts");
+        Assert.Contains(loadouts.ReplaceLineEndings("\n").TrimEnd(), file.ToYaml());
+        // A group no patch touches is still checked.
+        var wrong = File(loadouts.Replace("JanitorHat: []", "JanitorHat:\n        - prototype: Ring"));
+        Profiles.CharacterRules.EnsureValid(wrong, Catalog, Fork, outfits: outfits);
+        Assert.Empty(wrong.Loadouts["JobJanitor"]["JanitorHat"]);
+    }
 }

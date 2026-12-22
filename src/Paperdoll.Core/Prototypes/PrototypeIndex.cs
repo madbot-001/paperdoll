@@ -46,9 +46,12 @@ public sealed class PrototypeIndex
     // Held while a prototype is resolved the first time; entered again for its parents.
     private readonly object _resolving = new();
 
-    private PrototypeIndex(Dictionary<(string, string), Prototype> prototypes, List<LoadProblem> problems)
+    private readonly HashSet<(string Kind, string Id)> _patched;
+
+    private PrototypeIndex(Dictionary<(string, string), Prototype> prototypes, HashSet<(string, string)> patched, List<LoadProblem> problems)
     {
         _prototypes = prototypes;
+        _patched = patched;
         Problems = problems;
     }
 
@@ -65,19 +68,23 @@ public sealed class PrototypeIndex
             .ToList();
 
         var prototypes = new Dictionary<(string, string), Prototype>();
+        var patched = new HashSet<(string, string)>();
         var problems = new List<LoadProblem>();
         foreach (var (found, fileProblems) in parsed)
         {
             problems.AddRange(fileProblems);
             foreach (var proto in found)
             {
-                // The game refuses to start with two prototypes of one kind and id, so a fork that
-                // runs has none; keep the first and note the second.
-                if (!prototypes.TryAdd((proto.Kind, proto.Id), proto))
-                    problems.Add(new LoadProblem(proto.Path, $"Duplicate {proto.Kind} {proto.Id}, also in {prototypes[(proto.Kind, proto.Id)].Path}."));
+                // The game refuses to start with two prototypes of one kind and id, except where a
+                // fork has the engine merge a second as a patch (Starlight's PartialPrototypes).
+                // Patches cannot be read yet: keep the first and note the second.
+                if (prototypes.TryAdd((proto.Kind, proto.Id), proto))
+                    continue;
+                patched.Add((proto.Kind, proto.Id));
+                problems.Add(new LoadProblem(proto.Path, $"Duplicate {proto.Kind} {proto.Id}, also in {prototypes[(proto.Kind, proto.Id)].Path}."));
             }
         }
-        return new PrototypeIndex(prototypes, problems);
+        return new PrototypeIndex(prototypes, patched, problems);
     }
 
     private static (List<Prototype>, List<LoadProblem>) Parse(PrototypeSource source)
@@ -116,6 +123,9 @@ public sealed class PrototypeIndex
 
     public bool TryGet(string kind, string id, out Prototype prototype) =>
         _prototypes.TryGetValue((kind, id), out prototype!);
+
+    /// <summary>Whether the fork changes this prototype with a second one, so what it holds here may not be all the game has.</summary>
+    public bool IsPatched(string kind, string id) => _patched.Contains((kind, id));
 
     public IEnumerable<Prototype> OfKind(string kind) =>
         _prototypes.Values.Where(p => p.Kind == kind);

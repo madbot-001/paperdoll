@@ -21,7 +21,14 @@ public sealed record DepartmentInfo(string Id, string NameKey, IReadOnlyList<str
 /// <summary>An antagonist role players can say they want (<c>setPreference</c>); the server checks any playtime it needs.</summary>
 public sealed record AntagInfo(string Id, string NameKey, string? ObjectiveKey, bool SetPreference, bool HasRequirements);
 
-public sealed record LoadoutGroupInfo(string Id, string NameKey, int MinLimit, int MaxLimit, int DefaultSelected, bool Hidden, IReadOnlyList<string> Loadouts);
+public sealed record LoadoutGroupInfo(string Id, string NameKey, int MinLimit, int MaxLimit, int DefaultSelected, bool Hidden, IReadOnlyList<string> Loadouts)
+{
+    /// <summary>The loadouts written on the group itself, which fill it when it has too few; <see cref="Loadouts"/> also holds its subgroups'.</summary>
+    public IReadOnlyList<string> Own { get; init; } = Loadouts;
+
+    /// <summary>What fills the group before its own loadouts do (<c>fallbacks</c>, in Frontier and forks of it).</summary>
+    public IReadOnlyList<string> Fallbacks { get; init; } = [];
+}
 
 /// <summary>A loadout: gear it equips (its starting gear first, then its own), and its conditions.</summary>
 public sealed record LoadoutInfo(string Id, string? StartingGear, IReadOnlyDictionary<string, string> Equipment, YamlMappingNode Node)
@@ -130,10 +137,19 @@ public sealed class OutfitCatalog
             Groups = index.OfKind("loadoutGroup").Where(p => !p.Abstract).ToDictionary(p => p.Id, p =>
             {
                 var node = index.Resolve("loadoutGroup", p.Id)!;
+                // Euphoria keeps these in a set, so a loadout a parent repeats counts once.
+                var own = Strings(node, "loadouts").Distinct().ToList();
+                // Frontier's groups also take the loadouts written on the groups they name, one level down.
+                var all = own.Concat(Strings(node, "subgroups")
+                    .Where(id => index.TryGet("loadoutGroup", id, out var subgroup) && !subgroup.Abstract)
+                    .SelectMany(id => Strings(index.Resolve("loadoutGroup", id)!, "loadouts"))).Distinct().ToList();
                 return new LoadoutGroupInfo(p.Id, Str(node, "name") ?? p.Id,
                     Int(node, "minLimit") ?? 1, Int(node, "maxLimit") ?? 1, Int(node, "defaultSelected") ?? 0,
-                    // Euphoria keeps these in a set, so a loadout a parent repeats counts once.
-                    Str(node, "hidden") is "true" or "True", Strings(node, "loadouts").Distinct().ToList());
+                    Str(node, "hidden") is "true" or "True", all)
+                {
+                    Own = own,
+                    Fallbacks = Strings(node, "fallbacks"),
+                };
             }, StringComparer.Ordinal),
             Loadouts = index.OfKind("loadout").ToDictionary(p => p.Id, p =>
             {
@@ -153,6 +169,9 @@ public sealed class OutfitCatalog
             }, StringComparer.Ordinal),
         };
     }
+
+    /// <summary>Whether the fork patches this prototype in a way that cannot be read yet, so what it takes is not fully known.</summary>
+    public bool IsPatched(string kind, string id) => _prototypes.IsPatched(kind, id);
 
     /// <summary>The role loadout id for a job (the game's <c>LoadoutSystem.GetJobPrototype</c>).</summary>
     public static string RoleFor(string jobId) => "Job" + jobId;
@@ -249,13 +268,18 @@ public sealed class OutfitCatalog
             }
 
             var defaults = new List<string>();
-            var wanted = Math.Max(group.MinLimit, group.DefaultSelected);
-            foreach (var id in group.Loadouts)
+            // Fallbacks up to the most the group takes, then its own up to what it needs.
+            Fill(group.Fallbacks, group.MaxLimit > 0 ? group.MaxLimit : int.MaxValue);
+            Fill(group.Own, Math.Max(group.MinLimit, group.DefaultSelected));
+            void Fill(IReadOnlyList<string> from, int wanted)
             {
-                if (defaults.Count >= wanted)
-                    break;
-                if (Loadouts.TryGetValue(id, out var loadout) && Check(loadout, species) == LoadoutCheck.Allowed)
-                    defaults.Add(id);
+                foreach (var id in from)
+                {
+                    if (defaults.Count >= wanted)
+                        break;
+                    if (!defaults.Contains(id) && Loadouts.TryGetValue(id, out var loadout) && Check(loadout, species) == LoadoutCheck.Allowed)
+                        defaults.Add(id);
+                }
             }
             groups.Add((groupId, defaults));
         }
