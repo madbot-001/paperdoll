@@ -251,6 +251,15 @@ public class PrototypeIndexTests
         Assert.Contains(index.Problems, p => p.Message.Contains("Duplicate"));
     }
 
+    // A list that holds itself, used as a key: reading it once ran out of stack, which closes the program.
+    [Fact]
+    public void A_file_that_refers_to_itself_does_not_stop_the_rest_loading()
+    {
+        var index = Load(("loop.yml", "- type: species\n  id: Loop\n  ? &a [ *a ]\n  : x\n"), ("b.yml", "- type: species\n  id: Human\n  name: second\n"));
+
+        Assert.Equal("second", Get(index.Resolve("species", "Human")!, "name"));
+    }
+
     [Fact]
     public void Prototypes_resolved_from_many_threads_at_once_all_see_the_fields_written_null()
     {
