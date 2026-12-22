@@ -269,7 +269,8 @@ public class DemoRoomTests
         store.FetchHold = hold;
         editor.PreviewJob = "Clerk";
         ChooseRoom(window);
-        // Still downloading when plain plates are chosen.
+        // Still downloading when plain plates are chosen; chosen before it began, there would be no download at all.
+        WaitFor(() => store.Fetching);
         Find<ComboBox>(window, "FloorBox").SelectedIndex = DemoRoomTests.PlainItem;
         Dispatcher.UIThread.RunJobs();
         hold.SetResult();

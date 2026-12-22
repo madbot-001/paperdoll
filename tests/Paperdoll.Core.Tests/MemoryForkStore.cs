@@ -61,6 +61,9 @@ public sealed class MemoryForkStore : IForkStore
 
     private int _fetching;
 
+    /// <summary>Whether a fetch with something to download is under way.</summary>
+    public bool Fetching => Volatile.Read(ref _fetching) > 0;
+
     /// <summary>Whether other store work started while a fetch was under way.</summary>
     public bool Overlapped { get; private set; }
 
