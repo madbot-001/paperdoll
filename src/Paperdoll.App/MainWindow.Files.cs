@@ -536,17 +536,21 @@ public partial class MainWindow
 
     private async void OnOpen(object? sender, RoutedEventArgs e)
     {
-        if (_loading || _session?.Content == null || !await MayReplaceCharacterAsync("opening another character"))
+        if (_loading || _session?.Content == null)
             return;
-        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        // Asked after the picker, not before: where the picker is a program of its own, the
+        // character can still be edited while it is up.
+        if (await PickCharacter(this) is { } file && await MayReplaceCharacterAsync("opening another character"))
+            await OpenFileAsync(file);
+    }
+
+    /// <summary>Asks for a character file; the system's file picker unless replaced.</summary>
+    public Func<Window, Task<IStorageFile?>> PickCharacter { get; set; } = async window =>
+        (await window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = "Open a character exported from the lobby",
             FileTypeFilter = [CharacterFiles],
-        });
-        if (files.Count == 0)
-            return;
-        await OpenFileAsync(files[0]);
-    }
+        })).FirstOrDefault();
 
     // Opens a character file the user chose, or one from File > Recent.
     private async Task OpenFileAsync(IStorageFile opened)
@@ -557,6 +561,13 @@ public partial class MainWindow
         {
             await using var stream = await opened.OpenReadAsync();
             var text = await Core.Profiles.CharacterFile.ReadTextAsync(stream);
+            // A load that began since ends by putting back the character it began with, which Save
+            // would then write over this file.
+            if (_loading)
+            {
+                SetStatus($"{opened.Name} was not opened, as a fork is loading. Open it again once the fork has loaded.");
+                return;
+            }
             var wasOld = Core.Profiles.CharacterFile.Parse(text).IsOldModel;
             KeepPreviousWorkingCopy();
             _session.Open(text);
